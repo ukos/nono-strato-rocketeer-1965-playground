@@ -128,7 +128,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">ALL STAGES v0.2.1</div>
+        <div class="ver">ALL STAGES v0.2.2</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -153,6 +153,7 @@
     <div class="panel-wrap"><div class="panel">
       <h2 id="briefTitle">STAGE 01</h2><div class="sub" id="briefSub">EXPO SKYWAY</div>
       <p id="briefText"></p>
+      <p id="briefWx" style="border-left:4px solid var(--mustard); padding-left:8px; opacity:.85;"></p>
       <div class="btn-col">
         <button class="tbtn primary" id="btnLaunch">出撃</button>
         <button class="tbtn" id="btnBriefBack">ステージ選択へ戻る</button>
@@ -342,20 +343,61 @@ const STAGES = [
   { id:1, name:"万博スカイウェイ", sub:"EXPO SKYWAY", speed:120,
     brief:"浮島パビリオン群の上空に自動防衛網が展開中だ。連射で熱が溜まったら分離とドッキングで放熱し、シールド回復とSTRATO BURSTを準備せよ。航路を塞ぐ指揮機を撃破せよ。",
     teleop:"指揮機、空域へ展開",
-    debrief:"万博スカイウェイの防衛網を排除。シルヴァー・ストラト、第一航路を確保した。" },
+    debrief:"万博スカイウェイの防衛網を排除。シルヴァー・ストラト、第一航路を確保した。",
+    sortie:"高高度の青空を突き抜け、防衛網を突破せよ。",
+    wx:"パビリオン上空、風速安定。高高度の視界良好。",
+    kill:"万博スカイウェイの空域解放を達成。次なる航路へ進路を向けよ。" },
   { id:2, name:"成層圏モノレール", sub:"STRATOS MONORAIL", speed:150,
     brief:"雲海を貫く軌道に無人迎撃機とアーチゲートが並ぶ。ゲートをくぐってコントレイル・チェインをつなぎ、隙間で分離して切り抜けよ。モノレールを守る防衛車両を撃破せよ。",
     teleop:"防衛車両、軌道上に出現",
-    debrief:"軌道上の脅威を鎮圧。コントレイルの航跡が成層圏へ伸びていく。" },
+    debrief:"軌道上の脅威を鎮圧。コントレイルの航跡が成層圏へ伸びていく。",
+    sortie:"成層圏の軌道に備え、分離とドッキングを叩き込め。",
+    wx:"成層圏の気流が荒れている。軌道ラインを維持せよ。",
+    kill:"成層圏モノレールの防衛車両を無力化。軌道上の安全が戻った。" },
   { id:3, name:"オービタル・ドック", sub:"ORBITAL DOCK", speed:120,
     brief:"高度限界のドック宙域で後方からの挟み撃ちが確認された。ロケッティアの機動で包囲を解き、ドッキングで放熱とチャージを回せ。突進を見切る大型迎撃機を撃破せよ。",
     teleop:"大型迎撃機、突進シークエンス",
-    debrief:"挟み撃ちを突破しドック宙域を制圧。最終目標の座標が確定した。" },
+    debrief:"挟み撃ちを突破しドック宙域を制圧。最終目標の座標が確定した。",
+    sortie:"包囲の気配あり。熱管理と合体チャージを怠るな。",
+    wx:"ドック宙域、デブリ散乱。射線に注意。",
+    kill:"オービタル・ドックの大型迎撃機を撃破。最後の航路が見えてきた。" },
   { id:4, name:"飛行要塞『グロリア』", sub:"FLYING FORTRESS GLORIA", speed:110,
     brief:"最終空域に巨大飛行要塞『グロリア』が出現。外殻は攻撃を弾くため、全砲塔を潰してコアを露出させ、STRATO BURSTで撃ち抜け。航路を開く『グロリア』を撃破せよ。",
     teleop:"飛行要塞『グロリア』、捕捉",
-    debrief:"全防衛網を完全に排除。ロケッティア、全4ステージ制覇を確認した。" }
+    debrief:"全防衛網を完全に排除。ロケッティア、全4ステージ制覇を確認した。",
+    sortie:"最後の航路が開かれようとしている。全力で突入せよ。",
+    wx:"要塞外周、熱源反応多数。集中を維持せよ。",
+    kill:"飛行要塞『グロリア』を撃破。1965年の大空に、新しい夜明けが来た。" }
 ];
+/* radio call pools (delivered extra categories, integrated v0.2.2) */
+const CALLS = {
+  eject:["母機、オートパイロット移行。ロケッティア、前線へ。",
+    "ロケッティア、分離維持。連射熱を抑えつつ隙間を抜け。",
+    "ロケッティア、分離維持。熱量を抑えつつ隙間を抜け。",
+    "ロケッティア、分離維持。連射熱を抑えつつ弾幕を抜ける。",
+    "ロケッティア、分離維持。連射熱を抑えつつ隙間を抜ける。"],
+  dock:["ドッキング完了。シールド復帰とチャージを確認。",
+    "ドッキング完了。シールド復帰とSTRATO BURSTの準備OK。",
+    "ドッキング完了。シールド復帰とSTRATO BURST、発射準備OK。",
+    "ドッキング完了。シールド復帰とSTRATO BURST、待機完了。",
+    "ドッキング完了。シールド復帰とSTRATO BURSTの準備完了。",
+    "ドッキング完了。シールド復帰とSTRATO BURSTの準備が整った。"],
+  arch:["アーチゲート通過を確認。コントレイル・チェインが上昇中。",
+    "アーチゲート通過を確認。コントレイル・チェインが伸びている。",
+    "アーチゲート通過を確認。コントレイル・チェインが加速中。"],
+  turret:["外殻砲塔が沈黙。コアへの射線が通った。",
+    "外殻砲塔が全基停止。コアへの射線を確保せよ。"],
+  overheat:"オーバーヒート警告。分離して冷却を優先せよ。",
+  graze:"グレイズ検知。コントレイル・チェインが上昇中。"
+};
+function callout(kind){
+  const pool = CALLS[kind];
+  if(!pool || !G) return;
+  if(typeof pool === "string"){ hint(pool); return; }
+  const i = (G.callIdx[kind] || 0) % pool.length;
+  G.callIdx[kind] = (G.callIdx[kind] || 0) + 1;
+  hint(pool[i]);
+}
 const ENDING_TEXT = "『グロリア』の沈黙とともに、1965年の青空へ伸びる大航路が完全に開かれた。コントレイル・チェインの白い軌跡は雲海を照らし、パビリオンとモノレールを再びひとつにつなぐ。STRATO-ROCKETEER: 1965の任務はここに完結し、人々は自由な翼で次の時代へと飛び立つ。";
 
 /* ---------------- game state ---------------- */
@@ -384,7 +426,8 @@ function newRun(stageId, continued){
     bullets:[], ebullets:[], enemies:[], parts:[], texts:[], pillars:[], trains:[],
     speed: (STAGES[stageId-1] || STAGES[0]).speed,
     trail:[], spawnIdx:0, bossSpawned:false, bossDead:false, clearT:0,
-    hint:"", hintT:0, warned:false, finished:false
+    hint:"", hintT:0, warned:false, finished:false,
+    callIdx:{eject:0, dock:0, arch:0, turret:0}, multShown:1
   };
 }
 function multOf(chain){ return clamp(1 + Math.floor(chain/8), 1, 8); }
@@ -510,6 +553,7 @@ function doEject(){
   $("btnEject").textContent = "合流";
   $("btnRoll").classList.remove("hidden");
   if(G.ejects === 1) hint("分離で放熱しました。母機は自動で援護します");
+  else callout("eject");
 }
 function doDock(){
   G.form = "jet"; G.docks++;
@@ -522,6 +566,7 @@ function doDock(){
   $("btnEject").textContent = "分離";
   $("btnRoll").classList.add("hidden");
   if(G.docks === 1) hint("ドッキングでシールド回復。チャージ完了で STRATO BURST");
+  else callout("dock");
 }
 function doRoll(){
   if(!G || G.form !== "suit" || G.rollCd > 0 || G.rollT > 0) return;
@@ -556,11 +601,16 @@ function damageGloriaPart(e, part, dmg, byForm){
       e.dead = true; G.bossDead = true; G.clearT = 2.0; G.shake = 14; G.flash = 0.6;
       boom(e.x, e.y, 42); AudioSys.se("bigexpl");
       showText(W/2, 120, "コア破壊", COL.mustard, 26);
-    } else if(e.parts.every(p => p.dead)){
-      e.phase = 2;
-      showText(W/2, 110, "装甲開放 ― コア露出", COL.orange, 22);
-      AudioSys.se("warn");
-      hint("コアが露出しました。集中攻撃を");
+      const kt = (STAGES[G.stageId-1] || {}).kill;
+      if(kt) showText(W/2, 152, kt, COL.ivory, 17);
+    } else {
+      callout("turret");
+      if(e.parts.every(p => p.dead)){
+        e.phase = 2;
+        showText(W/2, 110, "装甲開放 ― コア露出", COL.orange, 22);
+        AudioSys.se("warn");
+        hint("コアが露出しました。集中攻撃を");
+      }
     }
   }
 }
@@ -584,7 +634,11 @@ function damageEnemy(e, dmg, byForm){
     addChain(1);
     boom(e.x, e.y, isBoss ? 26 : 10);
     AudioSys.se(isBoss ? "bigexpl" : "expl");
-    if(isBoss){ G.bossDead = true; G.clearT = 1.6; G.shake = 12; G.flash = 0.5; }
+    if(isBoss){
+      G.bossDead = true; G.clearT = 1.6; G.shake = 12; G.flash = 0.5;
+      const kt = (STAGES[G.stageId-1] || {}).kill;
+      if(kt) showText(W/2, 120, kt, COL.ivory, 17);
+    }
   }
 }
 function addScore(base, x, y){
@@ -596,6 +650,7 @@ function addChain(n){
   G.chain += n; G.chainT = 3.0;
   G.mult = multOf(G.chain);
   if(G.mult > G.maxMult) G.maxMult = G.mult;
+  if(G.mult > G.multShown){ G.multShown = G.mult; if(G.hintT <= 0) callout("graze"); }
 }
 function boom(x, y, n){
   for(let i=0;i<n;i++){
@@ -659,6 +714,8 @@ function startRun(stageId, continued){
   $("btnRoll").classList.add("hidden");
   showAll(null); $("touchUI").classList.add("on");
   hint("ドラッグで移動。射撃は自動です");
+  const so = (STAGES[stageId-1] || {}).sortie;
+  if(so) showText(W/2, 96, so, COL.ivory, 19);
 }
 function finishRun(cleared){
   if(!G || G.finished) return;
@@ -761,6 +818,7 @@ function update(dt){
     G.heat = 100; G.overheated = 2.0;
     showText(G.px, G.py - 40, "OVERHEAT", COL.orange, 17);
     AudioSys.se("warn");
+    callout("overheat");
   }
   if(G.heat > 78 && !G.warned && G.overheated <= 0){ G.warned = true; AudioSys.se("warn"); hint("熱が高い。分離かドッキングで放熱を"); }
   if(G.heat < 55) G.warned = false;
@@ -966,6 +1024,7 @@ function update(dt){
       if(G.py > p.gapY + 8 && G.py < p.gapY + p.gapH - 8){
         addChain(2); addScore(150, G.px, G.py - 24);
         showText(G.px + 12, G.py - 32, "ARCH BONUS", COL.mustard, 14);
+        callout("arch");
         AudioSys.se("graze");
       }
     }
@@ -1528,6 +1587,7 @@ function openBrief(st){
   $("briefTitle").textContent = "STAGE 0" + st.id + " ― " + st.name;
   $("briefSub").textContent = st.sub;
   $("briefText").textContent = st.brief || "このステージは本制作で実装されます。垂直スライスでは STAGE 01 の区間をお試しいただけます。";
+  $("briefWx").textContent = st.wx || "";
   $("btnLaunch").textContent = "出撃";
   showAll("briefScreen");
 }
