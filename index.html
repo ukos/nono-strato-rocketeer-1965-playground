@@ -128,7 +128,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">ALL STAGES v0.2.0</div>
+        <div class="ver">ALL STAGES v0.2.1</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -166,6 +166,8 @@
       <h2 id="resultTitle">SECTION CLEAR</h2><div class="sub">FLIGHT RECORD</div>
       <div style="text-align:center;"><span class="rank-badge" id="rankBadge">S</span></div>
       <div class="rows" id="resultRows"></div>
+      <p id="resDebrief"></p>
+      <p id="resEnding" style="display:none; border-top:2px solid var(--teal); padding-top:10px;"></p>
       <div class="btn-col">
         <button class="tbtn primary" id="btnResultNext">ステージ選択へ</button>
         <button class="tbtn" id="btnResultRetry">もう一度飛ぶ</button>
@@ -338,14 +340,23 @@ loadImg("gloria", "sprite-gloria.png");
 /* ---------------- stage data (data-separated, spec 2-2) ---------------- */
 const STAGES = [
   { id:1, name:"万博スカイウェイ", sub:"EXPO SKYWAY", speed:120,
-    brief:"【仮文】雲海に架かる万博スカイウェイ。無人機の編隊が航路を塞いでいます。母機シルヴァー・ストラトの火力で航路を開き、分離とドッキングで熱を逃がしながら、区間奥の指揮機を落としてください。" },
+    brief:"浮島パビリオン群の上空に自動防衛網が展開中だ。連射で熱が溜まったら分離とドッキングで放熱し、シールド回復とSTRATO BURSTを準備せよ。航路を塞ぐ指揮機を撃破せよ。",
+    teleop:"指揮機、空域へ展開",
+    debrief:"万博スカイウェイの防衛網を排除。シルヴァー・ストラト、第一航路を確保した。" },
   { id:2, name:"成層圏モノレール", sub:"STRATOS MONORAIL", speed:150,
-    brief:"【仮文】成層圏モノレールの軌道上空。並走するモノレールを守る防衛車両と、アーチゲートの警戒網が航路を塞いでいます。アーチをくぐるとチェインがつながります。高速域は熱が溜まりやすいので、分離とドッキングの判断を早めに。防衛車両を落としてください。" },
+    brief:"雲海を貫く軌道に無人迎撃機とアーチゲートが並ぶ。ゲートをくぐってコントレイル・チェインをつなぎ、隙間で分離して切り抜けよ。モノレールを守る防衛車両を撃破せよ。",
+    teleop:"防衛車両、軌道上に出現",
+    debrief:"軌道上の脅威を鎮圧。コントレイルの航跡が成層圏へ伸びていく。" },
   { id:3, name:"オービタル・ドック", sub:"ORBITAL DOCK", speed:120,
-    brief:"【仮文】夕暮れの衛星発射基地。ここの迎撃網は前方だけでなく、後方からも挟み撃ちを仕掛けてきます。後方接近の警告を見逃さず、大型迎撃機を落としてドック空域を制してください。" },
+    brief:"高度限界のドック宙域で後方からの挟み撃ちが確認された。ロケッティアの機動で包囲を解き、ドッキングで放熱とチャージを回せ。突進を見切る大型迎撃機を撃破せよ。",
+    teleop:"大型迎撃機、突進シークエンス",
+    debrief:"挟み撃ちを突破しドック宙域を制圧。最終目標の座標が確定した。" },
   { id:4, name:"飛行要塞『グロリア』", sub:"FLYING FORTRESS GLORIA", speed:110,
-    brief:"【仮文】飛行要塞『グロリア』が雲海の上に姿を現しました。外殻の砲塔をすべて潰せば、装甲の下のコアが露出します。総決算です。コアを破壊してください。" }
+    brief:"最終空域に巨大飛行要塞『グロリア』が出現。外殻は攻撃を弾くため、全砲塔を潰してコアを露出させ、STRATO BURSTで撃ち抜け。航路を開く『グロリア』を撃破せよ。",
+    teleop:"飛行要塞『グロリア』、捕捉",
+    debrief:"全防衛網を完全に排除。ロケッティア、全4ステージ制覇を確認した。" }
 ];
+const ENDING_TEXT = "『グロリア』の沈黙とともに、1965年の青空へ伸びる大航路が完全に開かれた。コントレイル・チェインの白い軌跡は雲海を照らし、パビリオンとモノレールを再びひとつにつなぐ。STRATO-ROCKETEER: 1965の任務はここに完結し、人々は自由な翼で次の時代へと飛び立つ。";
 
 /* ---------------- game state ---------------- */
 const cv = $("game"), ctx = cv.getContext("2d");
@@ -446,18 +457,18 @@ function spawnEnemy(s){
   else if(s.type === "gunship"){
     G.enemies.push({type:"gunship", x:W+90, y:FIELD_H/2, hp:44, maxHp:44, t:0, r:40, score:5000, fireT:1.2, fireT2:2.6, phase:0});
     G.bossSpawned = true;
-    showText(W/2, 90, "指揮機接近", COL.orange, 22);
+    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "指揮機接近", COL.orange, 22);
   }
   else if(s.type === "railguard"){
     G.enemies.push({type:"railguard", x:W+90, y:FIELD_H/2, hp:56, maxHp:56, t:0, r:40, score:6000, fireT:1.1, fireT2:2.6, phase:0});
     G.bossSpawned = true;
-    showText(W/2, 90, "モノレール防衛車両 接近", COL.orange, 22);
+    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "防衛車両接近", COL.orange, 22);
   }
   else if(s.type === "interceptor"){
     G.enemies.push({type:"interceptor", x:W+90, y:FIELD_H/2, baseY:FIELD_H/2, hp:58, maxHp:58, t:0, r:26, score:7000,
       fireT:1.4, fireT2:3.2, mode:"hover", modeT:2.6, vx:0});
     G.bossSpawned = true;
-    showText(W/2, 90, "大型迎撃機 接近", COL.orange, 22);
+    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "大型迎撃機 接近", COL.orange, 22);
   }
   else if(s.type === "gloria"){
     G.enemies.push({type:"gloria", x:W+150, y:FIELD_H/2, hp:9999, t:0, r:40, score:0, phase:1,
@@ -468,7 +479,7 @@ function spawnEnemy(s){
       ],
       core:{dx:0, dy:12, r:22, hp:64, maxHp:64, dead:false, fireT:2.2, fireT2:1.1}});
     G.bossSpawned = true;
-    showText(W/2, 90, "飛行要塞『グロリア』", COL.orange, 24);
+    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "飛行要塞『グロリア』", COL.orange, 24);
     hint("外殻の砲塔をすべて潰すと、コアが露出します");
   }
   else if(s.type === "train")
@@ -672,6 +683,10 @@ function finishRun(cleared){
       row("グレイズ", G.graze + " 回") + row("被弾", G.hits + " 回") +
       row("分離 / ドッキング", G.ejects + " / " + G.docks + " 回") +
       row("残機", Math.max(0, G.lives));
+    $("resDebrief").textContent = (STAGES[G.stageId-1] || {}).debrief || "";
+    const endEl = $("resEnding");
+    if(G.stageId === 4){ endEl.textContent = ENDING_TEXT; endEl.style.display = ""; }
+    else { endEl.textContent = ""; endEl.style.display = "none"; }
     scene = "result"; showAll("resultScreen");
   } else {
     scene = "over"; showAll("overScreen");
