@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>STRATO-ROCKETEER: 1965 — Prototype</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#1F6E78" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ivory: '#F2EBE0',
+            teal: '#1F6E78',
+            tealDark: '#154C54',
+            charcoal: '#2B2A29',
+            orange: '#D95B30',
+            mustard: '#E0A526',
+            chrome: '#B8B8B2'
+          },
+          fontFamily: {
+            display: ['Montserrat', 'sans-serif'],
+            jp: ['"Noto Sans JP"', 'sans-serif'],
+            mono: ['"Share Tech Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #16393E;
+      color: #F2EBE0;
+      font-family: 'Noto Sans JP', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hard-shadow { box-shadow: 5px 5px 0 #141312; }
+    .hard-shadow-btn {
+      box-shadow: 3px 3px 0 #141312;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .hard-shadow-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 #141312; }
+    .flip-num {
+      background: #141312;
+      border: 2px solid #B8B8B2;
+      border-radius: 6px;
+      font-family: 'Share Tech Mono', monospace;
+    }
+  </style>
+</head>
+<body class="p-2 sm:p-4">
+  <main class="w-full max-w-[980px] bg-charcoal border-2 border-ivory rounded-2xl overflow-hidden hard-shadow">
+    <!-- Top HUD -->
+    <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-tealDark border-b-2 border-ivory">
+      <div class="flex items-center gap-3">
+        <span class="font-display font-black tracking-widest text-sm sm:text-base text-ivory">STRATO-ROCKETEER <span class="text-mustard">: 1965</span></span>
+        <span id="mode-badge" class="bg-ivory text-charcoal border-2 border-charcoal rounded-full px-3 py-0.5 text-[11px] font-display font-black">JET MODE</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-display tracking-widest text-ivory/80">SCORE</span>
+          <span id="score-display" class="flip-num px-2.5 py-0.5 text-mustard text-sm font-bold">00000</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-display tracking-widest text-ivory/80">SHIELD</span>
+          <span id="hp-display" class="flip-num px-2.5 py-0.5 text-ivory text-sm font-bold">3 / 3</span>
+        </div>
+        <button id="btn-reset" class="bg-orange text-ivory border-2 border-ivory rounded-full px-3 py-0.5 text-xs font-bold hard-shadow-btn">↻ リセット</button>
+      </div>
+    </header>
+
+    <!-- Game Canvas -->
+    <div class="relative w-full bg-[#1F6E78] flex items-center justify-center p-2 sm:p-3">
+      <canvas id="game-canvas" width="880" height="400" class="w-full max-w-[880px] h-auto rounded-xl border-2 border-ivory block"></canvas>
+
+      <div id="overlay" class="hidden absolute inset-0 bg-charcoal/80 flex flex-col items-center justify-center gap-4 z-20 rounded-xl">
+        <div class="font-display font-black text-3xl sm:text-4xl tracking-widest text-orange">SHOT DOWN</div>
+        <p class="text-sm font-bold text-ivory">最終スコア: <span id="final-score" class="text-mustard font-mono">0</span></p>
+        <button id="btn-retry" class="bg-mustard text-charcoal border-2 border-ivory rounded-full px-6 py-2 font-black hard-shadow-btn">再出撃する</button>
+      </div>
+    </div>
+
+    <!-- Bottom Cockpit Panel -->
+    <footer class="p-3 bg-charcoal border-t-2 border-ivory grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+      <!-- Thrust / Heat Meter -->
+      <div class="md:col-span-5 bg-[#1E1D1C] border-2 border-chrome rounded-xl p-2.5">
+        <div class="flex justify-between text-[11px] font-display font-bold mb-1">
+          <span class="text-ivory/80">THRUST HEAT</span>
+          <span id="heat-label" class="text-mustard">NOMINAL</span>
+        </div>
+        <div class="w-full h-3.5 bg-charcoal border border-ivory/40 rounded-full overflow-hidden">
+          <div id="heat-bar" class="h-full bg-mustard transition-all duration-75" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <!-- Eject / Dock Button -->
+      <div class="md:col-span-3 flex justify-center">
+        <button id="btn-eject" class="w-full bg-orange text-ivory border-2 border-ivory rounded-xl py-2.5 px-4 font-display font-black text-xs sm:text-sm tracking-wider hard-shadow-btn">
+          [E] EJECT / DOCK
+        </button>
+      </div>
+
+      <!-- Controls -->
+      <div class="md:col-span-4 text-[11px] text-ivory/90 bg-tealDark/70 border border-ivory/30 rounded-xl p-2.5 leading-snug">
+        移動：<strong>WASD / 矢印</strong>　射撃：<strong>SPACE（自動連射）</strong><br />
+        <strong>[E]</strong>でロケットスーツ分離＆排熱！母機に触れると再合体。
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const keys = {};
+
+    let score = 0;
+    let hp = 3;
+    let gameOver = false;
+    let isSuit = false;
+    let heat = 0;
+    let fireCooldown = 0;
+    let jetFireCooldown = 0;
+    let spawnTimer = 0;
+    let lastTime = performance.now();
+
+    const player = { x: 140, y: 200, r: 16 };
+    const jet = { x: 140, y: 200, r: 22 };
+    let bullets = [];
+    let enemies = [];
+    let clouds = Array.from({ length: 10 }, (_, i) => ({
+      x: i * 100 + Math.random() * 40,
+      y: 40 + Math.random() * 320,
+      w: 70 + Math.random() * 70,
+      s: 40 + Math.random() * 60
+    }));
+
+    function resetGame() {
+      score = 0; hp = 3; gameOver = false; isSuit = false; heat = 0;
+      player.x = 140; player.y = 200;
+      jet.x = 140; jet.y = 200;
+      bullets = []; enemies = [];
+      document.getElementById('overlay').classList.add('hidden');
+      updateHUD();
+    }
+
+    function toggleEject() {
+      if (gameOver) return;
+      if (!isSuit) {
+        isSuit = true;
+        jet.x = player.x; jet.y = player.y;
+        player.x = Math.min(canvas.width - 40, player.x + 52);
+        heat = Math.max(0, heat - 45);
+      } else {
+        // Manual quick recall / dock
+        isSuit = false;
+        player.x = jet.x; player.y = jet.y;
+        heat = Math.max(0, heat - 35);
+      }
+      updateHUD();
+    }
+
+    function updateHUD() {
+      document.getElementById('score-display').textContent = String(score).padStart(5, '0');
+      document.getElementById('hp-display').textContent = `${hp} / 3`;
+      const badge = document.getElementById('mode-badge');
+      badge.textContent = isSuit ? 'ROCKET SUIT' : 'JET MODE';
+      badge.className = `border-2 border-charcoal rounded-full px-3 py-0.5 text-[11px] font-display font-black ${isSuit ? 'bg-orange text-ivory' : 'bg-ivory text-charcoal'}`;
+      const bar = document.getElementById('heat-bar');
+      bar.style.width = `${Math.min(100, heat)}%`;
+      bar.className = `h-full transition-all duration-75 ${heat > 75 ? 'bg-orange' : 'bg-mustard'}`;
+      document.getElementById('heat-label').textContent = heat > 75 ? 'OVERHEAT!' : 'NOMINAL';
+    }
+
+    function update(dt) {
+      if (gameOver) return;
+
+      // Scroll clouds
+      clouds.forEach(c => {
+        c.x -= c.s * dt;
+        if (c.x + c.w < 0) { c.x = canvas.width + 20; c.y = 30 + Math.random() * 340; }
+      });
+
+      // Player movement
+      let vx = 0, vy = 0;
+      if (keys['ArrowUp'] || keys['w'] || keys['W']) vy -= 1;
+      if (keys['ArrowDown'] || keys['s'] || keys['S']) vy += 1;
+      if (keys['ArrowLeft'] || keys['a'] || keys['A']) vx -= 1;
+      if (keys['ArrowRight'] || keys['d'] || keys['D']) vx += 1;
+      const spd = isSuit ? 290 : 210;
+      if (vx || vy) {
+        const len = Math.hypot(vx, vy);
+        player.x = Math.max(24, Math.min(canvas.width - 30, player.x + (vx / len) * spd * dt));
+        player.y = Math.max(24, Math.min(canvas.height - 24, player.y + (vy / len) * spd * dt));
+      }
+
+      if (!isSuit) {
+        jet.x = player.x; jet.y = player.y;
+      } else {
+        // Auto-dock when suit returns to jet
+        if (Math.hypot(player.x - jet.x, player.y - jet.y) < 28) {
+          isSuit = false;
+          heat = Math.max(0, heat - 40);
+        }
+        // Jet auto support fire
+        jetFireCooldown -= dt;
+        if (jetFireCooldown <= 0) {
+          bullets.push({ x: jet.x + 26, y: jet.y, vx: 560, vy: 0, w: 18, h: 4, color: '#F2EBE0' });
+          jetFireCooldown = 0.45;
+        }
+      }
+
+      // Firing
+      fireCooldown -= dt;
+      if (keys['Space'] || keys[' ']) {
+        if (fireCooldown <= 0 && heat < 96) {
+          if (!isSuit) {
+            bullets.push({ x: player.x + 26, y: player.y - 7, vx: 650, vy: 0, w: 20, h: 5, color: '#E0A526' });
+            bullets.push({ x: player.x + 26, y: player.y + 7, vx: 650, vy: 0, w: 20, h: 5, color: '#E0A526' });
+            fireCooldown = 0.16;
+            heat += 4.5;
+          } else {
+            bullets.push({ x: player.x + 14, y: player.y, vx: 700, vy: 0, w: 12, h: 4, color: '#D95B30' });
+            fireCooldown = 0.11;
+            heat += 2.2;
+          }
+        }
+      } else {
+        heat = Math.max(0, heat - 28 * dt);
+      }
+
+      // Spawn Enemies
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        enemies.push({
+          x: canvas.width + 30,
+          y: 45 + Math.random() * (canvas.height - 90),
+          vx: -(130 + Math.random() * 90),
+          r: 16
+        });
+        spawnTimer = 0.95;
+      }
+
+      // Update bullets
+      bullets.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; });
+      bullets = bullets.filter(b => b.x < canvas.width + 40);
+
+      // Update enemies & collisions
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.x += e.vx * dt;
+
+        // Bullet hit
+        let hit = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          const b = bullets[j];
+          if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 10) {
+            bullets.splice(j, 1);
+            hit = true;
+            score += isSuit ? 150 : 100;
+            break;
+          }
+        }
+        if (hit || e.x < -30) {
+          enemies.splice(i, 1);
+          continue;
+        }
+
+        // Player hit
+        const pr = isSuit ? 7 : 18;
+        if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + pr) {
+          enemies.splice(i, 1);
+          hp -= 1;
+          if (hp <= 0) {
+            gameOver = true;
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('overlay').classList.remove('hidden');
+          }
+        }
+      }
+
+      updateHUD();
+    }
+
+    function drawJet(x, y) {
+      // Contrail
+      ctx.fillStyle = 'rgba(242, 235, 224, 0.45)';
+      ctx.fillRect(x - 70, y - 3, 50, 6);
+      // Body
+      ctx.fillStyle = '#F2EBE0';
+      ctx.strokeStyle = '#2B2A29';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 28, y);
+      ctx.lineTo(x - 16, y - 15);
+      ctx.lineTo(x - 24, y);
+      ctx.lineTo(x - 16, y + 15);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Stripe
+      ctx.fillStyle = '#D95B30';
+      ctx.fillRect(x - 10, y - 3, 18, 6);
+    }
+
+    function drawSuit(x, y) {
+      ctx.fillStyle = '#D95B30';
+      ctx.beginPath(); ctx.arc(x - 14, y, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#E0A526';
+      ctx.strokeStyle = '#2B2A29';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    function draw() {
+      // Stratosphere sky
+      ctx.fillStyle = '#1F6E78';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Stylized retro clouds
+      ctx.fillStyle = 'rgba(242, 235, 224, 0.25)';
+      clouds.forEach(c => {
+        ctx.beginPath();
+        ctx.roundRect(c.x, c.y, c.w, 16, 8);
+        ctx.fill();
+      });
+
+      // Jet & Suit
+      drawJet(jet.x, jet.y);
+      if (isSuit) drawSuit(player.x, player.y);
+
+      // Bullets
+      bullets.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, b.y - b.h / 2, b.w, b.h);
+      });
+
+      // Enemies
+      enemies.forEach(e => {
+        ctx.fillStyle = '#2B2A29';
+        ctx.strokeStyle = '#D95B30';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(e.x - e.r, e.y);
+        ctx.lineTo(e.x + e.r, e.y - e.r * 0.8);
+        ctx.lineTo(e.x + e.r * 0.6, e.y);
+        ctx.lineTo(e.x + e.r, e.y + e.r * 0.8);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      });
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (e.key === 'e' || e.key === 'E') toggleEject();
+      if (e.code === 'Space') e.preventDefault();
+    });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+    document.getElementById('btn-eject').addEventListener('click', toggleEject);
+    document.getElementById('btn-reset').addEventListener('click', resetGame);
+    document.getElementById('btn-retry').addEventListener('click', resetGame);
+
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
