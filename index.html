@@ -128,7 +128,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">VERTICAL SLICE v0.1.6</div>
+        <div class="ver">ALL STAGES v0.2.0</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -197,7 +197,7 @@
 <script>
 "use strict";
 /* ================================================================
-   STRATO-ROCKETEER: 1965 — vertical slice v0.1.0
+   STRATO-ROCKETEER: 1965 — v0.2.0 (P3: all 4 stages)
    仕様 v0.1（設計計画の推奨案で確定、2026-12-21）
    ================================================================ */
 const W = 960, H = 540, PANEL_H = 64, FIELD_H = H - PANEL_H;
@@ -317,14 +317,34 @@ loadImg("bg01L1", "bg01-layer1-sky.jpg");
 loadImg("bg01L2", "bg01-layer2-far.png");
 loadImg("bg01L3", "bg01-layer3-near.png");
 loadImg("bg01L4", "bg01-layer4-clouds.png");
+/* P3 assets (image-requests v0.2): used automatically once delivered; fallbacks apply until then */
+loadImg("bg02", "bg-stage02-monorail.jpg");
+loadImg("bg03", "bg-stage03-dock.jpg");
+loadImg("bg04", "bg-stage04-gloria.jpg");
+loadImg("bg02L1", "bg02-layer1-sky.jpg");
+loadImg("bg02L2", "bg02-layer2-far.png");
+loadImg("bg02L3", "bg02-layer3-near.png");
+loadImg("bg02L4", "bg02-layer4-clouds.png");
+loadImg("bg03L1", "bg03-layer1-sky.jpg");
+loadImg("bg03L2", "bg03-layer2-far.png");
+loadImg("bg03L3", "bg03-layer3-near.png");
+loadImg("bg03L4", "bg03-layer4-clouds.png");
+loadImg("bg04L1", "bg04-layer1-sky.jpg");
+loadImg("bg04L2", "bg04-layer2-far.png");
+loadImg("bg04L3", "bg04-layer3-clouds.png");
+loadImg("monorail", "sprite-monorail.png");
+loadImg("gloria", "sprite-gloria.png");
 
 /* ---------------- stage data (data-separated, spec 2-2) ---------------- */
 const STAGES = [
-  { id:1, name:"万博スカイウェイ", sub:"EXPO SKYWAY",
+  { id:1, name:"万博スカイウェイ", sub:"EXPO SKYWAY", speed:120,
     brief:"【仮文】雲海に架かる万博スカイウェイ。無人機の編隊が航路を塞いでいます。母機シルヴァー・ストラトの火力で航路を開き、分離とドッキングで熱を逃がしながら、区間奥の指揮機を落としてください。" },
-  { id:2, name:"成層圏モノレール", sub:"STRATOS MONORAIL", brief:"" },
-  { id:3, name:"オービタル・ドック", sub:"ORBITAL DOCK", brief:"" },
-  { id:4, name:"飛行要塞『グロリア』", sub:"FLYING FORTRESS GLORIA", brief:"" }
+  { id:2, name:"成層圏モノレール", sub:"STRATOS MONORAIL", speed:150,
+    brief:"【仮文】成層圏モノレールの軌道上空。並走するモノレールを守る防衛車両と、アーチゲートの警戒網が航路を塞いでいます。アーチをくぐるとチェインがつながります。高速域は熱が溜まりやすいので、分離とドッキングの判断を早めに。防衛車両を落としてください。" },
+  { id:3, name:"オービタル・ドック", sub:"ORBITAL DOCK", speed:120,
+    brief:"【仮文】夕暮れの衛星発射基地。ここの迎撃網は前方だけでなく、後方からも挟み撃ちを仕掛けてきます。後方接近の警告を見逃さず、大型迎撃機を落としてドック空域を制してください。" },
+  { id:4, name:"飛行要塞『グロリア』", sub:"FLYING FORTRESS GLORIA", speed:110,
+    brief:"【仮文】飛行要塞『グロリア』が雲海の上に姿を現しました。外殻の砲塔をすべて潰せば、装甲の下のコアが露出します。総決算です。コアを破壊してください。" }
 ];
 
 /* ---------------- game state ---------------- */
@@ -350,51 +370,111 @@ function newRun(stageId, continued){
     score:0, chain:0, chainT:0, mult:1, maxMult:1,
     graze:0, hits:0, ejects:0, docks:0,
     continued: !!continued, motherAlive:true, motherShield:100,
-    bullets:[], ebullets:[], enemies:[], parts:[], texts:[], pillars:[],
+    bullets:[], ebullets:[], enemies:[], parts:[], texts:[], pillars:[], trains:[],
+    speed: (STAGES[stageId-1] || STAGES[0]).speed,
     trail:[], spawnIdx:0, bossSpawned:false, bossDead:false, clearT:0,
     hint:"", hintT:0, warned:false, finished:false
   };
 }
 function multOf(chain){ return clamp(1 + Math.floor(chain/8), 1, 8); }
 
-/* spawn timeline for the slice section (STAGE 01, ~85s) */
-function buildTimeline(){
+/* spawn timelines, one per stage (P3: all 4 stages) */
+function buildTimeline(stageId){
   const tl = [];
   const droneRow = (t, y, n, gap)=>{ for(let i=0;i<n;i++) tl.push({t:t+i*(gap||0.55), type:"drone", y}); };
   const weaver = (t, y)=> tl.push({t, type:"weaver", y});
-  droneRow(1.5, 150, 4); droneRow(4.5, 320, 4);
-  droneRow(8.0, 230, 5);
-  weaver(11.5, 130); weaver(13.0, 350);
-  droneRow(15.5, 110, 4); droneRow(18.0, 360, 4);
-  weaver(21.0, 240); droneRow(22.5, 180, 5);
-  /* pillar gate zone 27–40s */
-  tl.push({t:27, type:"pillar", gapY:150, gapH:150});
-  tl.push({t:30.5, type:"pillar", gapY:270, gapH:140});
-  tl.push({t:34, type:"pillar", gapY:110, gapH:140});
-  tl.push({t:37.5, type:"pillar", gapY:230, gapH:150});
-  droneRow(29.0, 210, 3); droneRow(33.0, 300, 3); droneRow(36.5, 160, 3);
-  weaver(39.5, 150); weaver(41.0, 330);
-  droneRow(43.0, 240, 6, 0.45);
-  weaver(46.0, 120); weaver(46.8, 360); droneRow(48.5, 240, 5, 0.45);
-  weaver(52.0, 200); weaver(53.5, 290); droneRow(55.0, 150, 4);
-  tl.push({t:58, type:"gunship"});
+  const rear = (t, y)=> tl.push({t, type:"rear", y});
+  const pillar = (t, gapY, gapH)=> tl.push({t, type:"pillar", gapY, gapH});
+  const arch = (t, gapY, gapH)=> tl.push({t, type:"pillar", gapY, gapH, arch:true});
+  const train = (t, y)=> tl.push({t, type:"train", y});
+  if(stageId === 1){
+    droneRow(1.5, 150, 4); droneRow(4.5, 320, 4);
+    droneRow(8.0, 230, 5);
+    weaver(11.5, 130); weaver(13.0, 350);
+    droneRow(15.5, 110, 4); droneRow(18.0, 360, 4);
+    weaver(21.0, 240); droneRow(22.5, 180, 5);
+    pillar(27, 150, 150); pillar(30.5, 270, 140); pillar(34, 110, 140); pillar(37.5, 230, 150);
+    droneRow(29.0, 210, 3); droneRow(33.0, 300, 3); droneRow(36.5, 160, 3);
+    weaver(39.5, 150); weaver(41.0, 330);
+    droneRow(43.0, 240, 6, 0.45);
+    weaver(46.0, 120); weaver(46.8, 360); droneRow(48.5, 240, 5, 0.45);
+    weaver(52.0, 200); weaver(53.5, 290); droneRow(55.0, 150, 4);
+    tl.push({t:58, type:"gunship"});
+  } else if(stageId === 2){
+    /* stratos monorail: arch gates + parallel trains, boss = rail guard car */
+    droneRow(1.5, 140, 4); droneRow(4.5, 330, 4); weaver(7.5, 220); droneRow(10, 240, 5);
+    arch(14, 170, 175); droneRow(17, 150, 4); train(20, 92); weaver(22, 300); weaver(23.5, 140);
+    arch(27, 240, 175); droneRow(30, 320, 5, 0.45); droneRow(34, 120, 4);
+    arch(39, 130, 170); weaver(42, 240); droneRow(44, 220, 6, 0.42); train(50, 392);
+    weaver(53, 120); weaver(54.5, 350); droneRow(57, 260, 5); arch(61, 210, 175);
+    droneRow(65, 160, 5); weaver(68, 300); droneRow(70, 240, 4);
+    tl.push({t:76, type:"railguard"});
+  } else if(stageId === 3){
+    /* orbital dock: pincer attacks from behind, boss = large interceptor */
+    droneRow(1.5, 180, 4); rear(4, 240); weaver(6, 120); rear(8.5, 320);
+    droneRow(11, 300, 5); rear(13, 150); weaver(15, 200); weaver(16.5, 300);
+    pillar(20, 200, 150); rear(22, 260); droneRow(25, 140, 5); rear(27.5, 200);
+    weaver(30, 330); droneRow(33, 240, 6, 0.45); rear(35, 120); pillar(38, 140, 150);
+    rear(41, 300); droneRow(44, 200, 5); weaver(47, 150); weaver(48.5, 330); rear(50, 220);
+    droneRow(53, 280, 5); rear(56, 180); weaver(59, 240); droneRow(62, 160, 4);
+    tl.push({t:70, type:"interceptor"});
+  } else {
+    /* gloria: approach waves, then the fortress itself */
+    droneRow(1.5, 200, 4); weaver(4.5, 140); droneRow(7, 320, 4); weaver(10, 240);
+    droneRow(13, 150, 5); pillar(17, 190, 150); weaver(20, 300); droneRow(23, 240, 5);
+    weaver(26, 130); weaver(27.5, 340); droneRow(30, 210, 6, 0.45); pillar(34, 120, 150);
+    droneRow(38, 300, 4); weaver(41, 200); rear(44, 260); droneRow(47, 170, 5);
+    weaver(50, 320); droneRow(53, 230, 4);
+    tl.push({t:60, type:"gloria"});
+  }
   tl.sort((a,b)=> a.t-b.t);
   return tl;
 }
-let timeline = buildTimeline();
+let timeline = buildTimeline(1);
 
 function spawnEnemy(s){
   if(s.type === "drone")
     G.enemies.push({type:"drone", x:W+30, y:s.y, hp:2, t:0, r:13, score:100, fireT:0});
+  else if(s.type === "rear"){
+    G.enemies.push({type:"rear", x:-30, y:s.y, baseY:s.y, hp:2, t:0, r:13, score:150, fireT:0});
+    showText(64, s.y - 26, "！ 後方接近", COL.orange, 15);
+    AudioSys.se("warn");
+    if(!G.rearWarned){ G.rearWarned = true; hint("後方からも来ます。背後の敵に注意"); }
+  }
   else if(s.type === "weaver")
     G.enemies.push({type:"weaver", x:W+30, y:s.y, baseY:s.y, hp:3, t:0, r:14, score:200, fireT:1.4+Math.random()});
   else if(s.type === "gunship"){
-    G.enemies.push({type:"gunship", x:W+90, y:FIELD_H/2, hp:44, t:0, r:40, score:5000, fireT:1.2, fireT2:2.6, phase:0});
+    G.enemies.push({type:"gunship", x:W+90, y:FIELD_H/2, hp:44, maxHp:44, t:0, r:40, score:5000, fireT:1.2, fireT2:2.6, phase:0});
     G.bossSpawned = true;
     showText(W/2, 90, "指揮機接近", COL.orange, 22);
   }
+  else if(s.type === "railguard"){
+    G.enemies.push({type:"railguard", x:W+90, y:FIELD_H/2, hp:56, maxHp:56, t:0, r:40, score:6000, fireT:1.1, fireT2:2.6, phase:0});
+    G.bossSpawned = true;
+    showText(W/2, 90, "モノレール防衛車両 接近", COL.orange, 22);
+  }
+  else if(s.type === "interceptor"){
+    G.enemies.push({type:"interceptor", x:W+90, y:FIELD_H/2, baseY:FIELD_H/2, hp:58, maxHp:58, t:0, r:26, score:7000,
+      fireT:1.4, fireT2:3.2, mode:"hover", modeT:2.6, vx:0});
+    G.bossSpawned = true;
+    showText(W/2, 90, "大型迎撃機 接近", COL.orange, 22);
+  }
+  else if(s.type === "gloria"){
+    G.enemies.push({type:"gloria", x:W+150, y:FIELD_H/2, hp:9999, t:0, r:40, score:0, phase:1,
+      parts:[
+        {dx:-96, dy:-38, r:16, hp:14, maxHp:14, dead:false, fireT:1.2},
+        {dx:-12, dy:-46, r:16, hp:14, maxHp:14, dead:false, fireT:1.9},
+        {dx:92,  dy:-38, r:16, hp:14, maxHp:14, dead:false, fireT:2.6}
+      ],
+      core:{dx:0, dy:12, r:22, hp:64, maxHp:64, dead:false, fireT:2.2, fireT2:1.1}});
+    G.bossSpawned = true;
+    showText(W/2, 90, "飛行要塞『グロリア』", COL.orange, 24);
+    hint("外殻の砲塔をすべて潰すと、コアが露出します");
+  }
+  else if(s.type === "train")
+    G.trains.push({x:W+340, y:s.y, len:300});
   else if(s.type === "pillar")
-    G.pillars.push({x:W+40, gapY:s.gapY, gapH:s.gapH, w:46});
+    G.pillars.push({x:W+40, gapY:s.gapY, gapH:s.gapH, w:s.arch ? 60 : 46, arch:!!s.arch, passed:false});
 }
 function showText(x, y, str, color, size){
   G.texts.push({x, y, str, color:color||COL.ivory, size:size||15, t:0, life:1.6});
@@ -442,21 +522,58 @@ function fireStratoBurst(){
   AudioSys.se("strato");
   showText(G.px + 130, G.py - 46, "STRATO BURST", COL.orange, 24);
   for(const e of G.enemies){
-    if(e.x > G.px && Math.abs(e.y - G.py) < 64) damageEnemy(e, 14, "jet");
+    if(e.x <= G.px || Math.abs(e.y - G.py) >= 64) continue;
+    if(e.type === "gloria"){
+      for(const p of e.parts)
+        if(!p.dead && e.x + p.dx > G.px && Math.abs(e.y + p.dy - G.py) < 64) damageGloriaPart(e, p, 14, "jet");
+      if(e.phase === 2 && !e.core.dead && e.x + e.core.dx > G.px && Math.abs(e.y + e.core.dy - G.py) < 64)
+        damageGloriaPart(e, e.core, 14, "jet");
+    } else damageEnemy(e, 14, "jet");
   }
   G.ebullets = G.ebullets.filter(b => !(b.x > G.px && Math.abs(b.y - G.py) < 60));
   G.shake = Math.max(G.shake, 7);
 }
+function damageGloriaPart(e, part, dmg, byForm){
+  part.hp -= dmg; e.flash = 0.06;
+  if(part.hp <= 0 && !part.dead){
+    part.dead = true;
+    addScore(byForm === "suit" ? 1200 : 800, e.x + part.dx, e.y + part.dy);
+    addChain(1);
+    boom(e.x + part.dx, e.y + part.dy, 16);
+    AudioSys.se("expl");
+    if(part === e.core){
+      e.dead = true; G.bossDead = true; G.clearT = 2.0; G.shake = 14; G.flash = 0.6;
+      boom(e.x, e.y, 42); AudioSys.se("bigexpl");
+      showText(W/2, 120, "コア破壊", COL.mustard, 26);
+    } else if(e.parts.every(p => p.dead)){
+      e.phase = 2;
+      showText(W/2, 110, "装甲開放 ― コア露出", COL.orange, 22);
+      AudioSys.se("warn");
+      hint("コアが露出しました。集中攻撃を");
+    }
+  }
+}
+function gloriaBulletHit(b, e){
+  for(const p of e.parts){
+    if(!p.dead && dist2(b.x, b.y, e.x + p.dx, e.y + p.dy) < (p.r + b.r) * (p.r + b.r)) return p;
+  }
+  if(e.phase === 2 && !e.core.dead &&
+     dist2(b.x, b.y, e.x + e.core.dx, e.y + e.core.dy) < (e.core.r + b.r) * (e.core.r + b.r)) return e.core;
+  if(Math.abs(b.x - e.x) < 215 && Math.abs(b.y - e.y) < 86) return "hull";
+  return null;
+}
 function damageEnemy(e, dmg, byForm){
+  if(e.type === "gloria") return;   /* gloria is damaged per-part via damageGloriaPart */
   e.hp -= dmg; e.flash = 0.08;
   if(e.hp <= 0 && !e.dead){
     e.dead = true;
-    const base = e.type === "gunship" ? e.score : (byForm === "suit" ? Math.round(e.score*1.5) : e.score);
+    const isBoss = e.type === "gunship" || e.type === "railguard" || e.type === "interceptor";
+    const base = isBoss ? e.score : (byForm === "suit" ? Math.round(e.score*1.5) : e.score);
     addScore(base, e.x, e.y);
     addChain(1);
-    boom(e.x, e.y, e.type === "gunship" ? 26 : 10);
-    AudioSys.se(e.type === "gunship" ? "bigexpl" : "expl");
-    if(e.type === "gunship"){ G.bossDead = true; G.clearT = 1.6; G.shake = 12; G.flash = 0.5; }
+    boom(e.x, e.y, isBoss ? 26 : 10);
+    AudioSys.se(isBoss ? "bigexpl" : "expl");
+    if(isBoss){ G.bossDead = true; G.clearT = 1.6; G.shake = 12; G.flash = 0.5; }
   }
 }
 function addScore(base, x, y){
@@ -525,7 +642,7 @@ function miss(){
 /* ---------------- update ---------------- */
 function startRun(stageId, continued){
   G = newRun(stageId, continued);
-  timeline = buildTimeline();
+  timeline = buildTimeline(stageId);
   scene = "play"; paused = false;
   $("btnEject").textContent = "分離";
   $("btnRoll").classList.add("hidden");
@@ -564,7 +681,7 @@ function row(k, v){ return '<div class="row"><span>' + k + '</span><b>' + v + '<
 
 function update(dt){
   if(!G || paused || G.finished) return;
-  G.t += dt; G.scroll += dt * 120;
+  G.t += dt; G.scroll += dt * G.speed;
   if(G.shake > 0) G.shake = Math.max(0, G.shake - dt*22);
   if(G.flash > 0) G.flash -= dt;
   if(G.invuln > 0) G.invuln -= dt;
@@ -600,7 +717,7 @@ function update(dt){
   G.trail.unshift({x: G.px - (suit ? 8 : 30), y: G.py + (suit ? 3 : 6)});
   const trailMax = 14 + G.mult * 16;
   while(G.trail.length > trailMax) G.trail.pop();
-  for(const p of G.trail) p.x -= dt * 120;
+  for(const p of G.trail) p.x -= dt * G.speed;
 
   /* ---- firing ---- */
   const canFire = G.overheated <= 0 && G.rollT <= 0;
@@ -667,6 +784,15 @@ function update(dt){
     if(b.dead) continue;
     for(const e of G.enemies){
       if(e.dead) continue;
+      if(e.type === "gloria"){
+        const hit = gloriaBulletHit(b, e);
+        if(hit){
+          if(hit !== "hull") damageGloriaPart(e, hit, b.dmg, b.from === "mother" ? "jet" : b.from);
+          if(!b.pierce){ b.dead = true; }
+          break;
+        }
+        continue;
+      }
       if(dist2(b.x, b.y, e.x, e.y) < (e.r + b.r) * (e.r + b.r)){
         damageEnemy(e, b.dmg, b.from === "mother" ? "jet" : b.from);
         if(!b.pierce){ b.dead = true; }
@@ -675,7 +801,7 @@ function update(dt){
     }
   }
   G.bullets = G.bullets.filter(b => !b.dead);
-  G.enemies = G.enemies.filter(e => !e.dead && e.x > -90);
+  G.enemies = G.enemies.filter(e => !e.dead && e.x > -90 && e.x < W + 170);
 
   /* ---- enemies ---- */
   for(const e of G.enemies){
@@ -705,13 +831,98 @@ function update(dt){
           G.ebullets.push({x:e.x - 30, y:e.y + 14, vx:-205*Math.cos(a), vy:205*Math.sin(a), r:4, grazed:false});
       }
     }
+    else if(e.type === "rear"){ e.x += 215*dt; e.y = e.baseY + Math.sin(e.t*2.6) * 36; }
+    else if(e.type === "railguard"){
+      if(e.x > W - 170) e.x -= 62*dt;
+      e.y = FIELD_H/2 + Math.sin(e.t*1.05) * 118;
+      e.fireT -= dt; e.fireT2 -= dt;
+      if(e.fireT <= 0){
+        e.fireT = 1.3;
+        const dx = G.px - e.x, dy = G.py - e.y, l = Math.hypot(dx,dy) || 1;
+        G.ebullets.push({x:e.x - 30, y:e.y, vx:dx/l*222, vy:dy/l*222, r:4, grazed:false});
+      }
+      if(e.fireT2 <= 0){
+        e.fireT2 = 3.4;
+        if(G.enemies.length < 9)
+          G.enemies.push({type:"drone", x:e.x - 46, y:e.y + 34, hp:2, t:0, r:13, score:100, fireT:0});
+      }
+    }
+    else if(e.type === "interceptor"){
+      e.modeT -= dt;
+      if(e.mode === "hover"){
+        if(e.x > W - 190) e.x -= 70*dt;
+        e.baseY = lerp(e.baseY, clamp(G.py, 70, FIELD_H - 70), clamp(0.7*dt, 0, 1));
+        e.y = e.baseY + Math.sin(e.t*2.2) * 14;
+        e.fireT -= dt; e.fireT2 -= dt;
+        if(e.fireT <= 0){
+          e.fireT = 1.5;
+          const dx = G.px - e.x, dy = G.py - e.y, l = Math.hypot(dx,dy) || 1;
+          G.ebullets.push({x:e.x - 16, y:e.y, vx:dx/l*228, vy:dy/l*228, r:4, grazed:false});
+        }
+        if(e.fireT2 <= 0){
+          e.fireT2 = 3.1;
+          for(const a of [-0.5, -0.25, 0, 0.25, 0.5])
+            G.ebullets.push({x:e.x - 16, y:e.y, vx:-212*Math.cos(a), vy:212*Math.sin(a), r:4, grazed:false});
+        }
+        if(e.modeT <= 0){ e.mode = "tele"; e.modeT = 0.6; AudioSys.se("warn"); }
+      } else if(e.mode === "tele"){
+        e.flash = 0.05;
+        if(e.modeT <= 0){ e.mode = "dash"; e.modeT = 0.62; AudioSys.se("eject"); }
+      } else if(e.mode === "dash"){
+        e.x -= 560*dt;
+        if(e.modeT <= 0){ e.mode = "return"; }
+      } else if(e.mode === "return"){
+        e.x += 300*dt;
+        if(e.x >= W - 190){ e.x = W - 190; e.mode = "hover"; e.modeT = 2.4 + Math.random()*1.4; }
+      }
+    }
+    else if(e.type === "gloria"){
+      if(e.x > W - 252) e.x -= 46*dt;
+      e.y = FIELD_H/2 + Math.sin(e.t*0.5) * 26;
+      for(const p of e.parts){
+        if(p.dead) continue;
+        p.fireT -= dt;
+        if(p.fireT <= 0 && e.x < W - 60){
+          p.fireT = 2.3 + Math.random()*0.7;
+          const sx = e.x + p.dx, sy = e.y + p.dy;
+          const dx = G.px - sx, dy = G.py - sy, l = Math.hypot(dx,dy) || 1;
+          G.ebullets.push({x:sx, y:sy, vx:dx/l*205, vy:dy/l*205, r:4, grazed:false});
+        }
+      }
+      if(e.phase === 2 && !e.core.dead){
+        e.core.fireT -= dt; e.core.fireT2 -= dt;
+        const cx = e.x + e.core.dx, cy = e.y + e.core.dy;
+        if(e.core.fireT <= 0){
+          e.core.fireT = 2.6;
+          for(let i=0;i<10;i++){
+            const a = (i/10) * Math.PI*2 + e.t;
+            G.ebullets.push({x:cx, y:cy, vx:Math.cos(a)*165, vy:Math.sin(a)*165, r:4, grazed:false});
+          }
+          AudioSys.se("burst");
+        }
+        if(e.core.fireT2 <= 0){
+          e.core.fireT2 = 1.15;
+          const dx = G.px - cx, dy = G.py - cy, l = Math.hypot(dx,dy) || 1;
+          G.ebullets.push({x:cx, y:cy, vx:dx/l*228, vy:dy/l*228, r:4, grazed:false});
+        }
+      }
+    }
     /* body collision */
     const pr = suit ? 7 : 18;
-    if(dist2(e.x, e.y, G.px, G.py) < (e.r + pr - 3) * (e.r + pr - 3)){
-      damageEnemy(e, 3, "jet"); playerHit("body");
-    }
-    if(suit && G.motherAlive && dist2(e.x, e.y, G.mx, G.my) < (e.r + 16) * (e.r + 16)){
-      damageEnemy(e, 2, "jet"); motherHit(18);
+    if(e.type === "gloria"){
+      let hitG = Math.abs(G.px - e.x) < 212 && Math.abs(G.py - e.y) < 84;
+      for(const p of e.parts)
+        if(!p.dead && dist2(G.px, G.py, e.x + p.dx, e.y + p.dy) < (p.r + pr) * (p.r + pr)) hitG = true;
+      if(e.phase === 2 && !e.core.dead &&
+         dist2(G.px, G.py, e.x + e.core.dx, e.y + e.core.dy) < (e.core.r + pr) * (e.core.r + pr)) hitG = true;
+      if(hitG){ playerHit("body"); G.px = Math.min(G.px, e.x - 218); }
+    } else {
+      if(dist2(e.x, e.y, G.px, G.py) < (e.r + pr - 3) * (e.r + pr - 3)){
+        damageEnemy(e, 3, "jet"); playerHit("body");
+      }
+      if(suit && G.motherAlive && dist2(e.x, e.y, G.mx, G.my) < (e.r + 16) * (e.r + 16)){
+        damageEnemy(e, 2, "jet"); motherHit(18);
+      }
     }
   }
 
@@ -728,9 +939,21 @@ function update(dt){
   }
   G.ebullets = G.ebullets.filter(b => !b.dead);
 
+  /* trains (parallel-run scenery, no collision) */
+  for(const tr of G.trains) tr.x -= (G.speed - 55) * dt;
+  G.trains = G.trains.filter(tr => tr.x + tr.len > -40);
+
   /* pillars */
   for(const p of G.pillars){
-    p.x -= 120*dt;
+    p.x -= G.speed*dt;
+    if(p.arch && !p.passed && p.x + p.w < G.px){
+      p.passed = true;
+      if(G.py > p.gapY + 8 && G.py < p.gapY + p.gapH - 8){
+        addChain(2); addScore(150, G.px, G.py - 24);
+        showText(G.px + 12, G.py - 32, "ARCH BONUS", COL.mustard, 14);
+        AudioSys.se("graze");
+      }
+    }
     if(G.px + pr > p.x && G.px - pr < p.x + p.w){
       if(G.py - pr < p.gapY || G.py + pr > p.gapY + p.gapH){
         if(suit){ playerHit("terrain"); }
@@ -819,22 +1042,35 @@ function drawSuit(x, y, rollT){
   ctx.fillStyle = COL.orange; ctx.fillRect(-6.4, -9.4, 12.8, 2.4); /* helmet band */
   ctx.restore();
 }
-/* mirror-tiled parallax layer: alternating flipped copies hide the seam */
-function drawParLayer(img, factor, sc){
-  const w = 962, h = w * (658/1170), y = FIELD_H - h;
+/* parallax layer: mirror-tiled (flip) or plain-tiled, with optional vertical offset */
+function drawParLayer(img, factor, sc, flip, yOff){
+  const w = 962, h = w * (658/1170), y = FIELD_H - h + (yOff || 0);
   const total = sc * factor;
   let off = total % w; if(off < 0) off += w;
   const base = Math.floor(total / w);
   for(let k = 0; k < 3; k++){
     const tile = base + k - 1;
     const x = -off + (k - 1) * w;
-    if(((tile % 2) + 2) % 2 === 1){
+    if(flip !== false && ((tile % 2) + 2) % 2 === 1){
       ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1);
       ctx.drawImage(img, 0, 0, w, h); ctx.restore();
     } else {
       ctx.drawImage(img, x, y, w, h);
     }
   }
+}
+/* layered background set for one stage; cfg carries per-layer vertical offsets */
+function drawStageLayers(L, cfg, sc){
+  const bw = 962, bh = bw * (658/1170);
+  if(L.l1) ctx.drawImage(L.l1, 0, FIELD_H - bh, bw, bh);
+  if(L.l2) drawParLayer(L.l2, 0.15, sc, true, cfg.y2 || 0);
+  if(L.l3) drawParLayer(L.l3, 0.35, sc, true, cfg.y3 || 0);
+  if(L.l4) drawParLayer(L.l4, 0.8, sc, true, cfg.y4 || 0);
+}
+function drawSingleBg(img, sc){
+  const bw = 1100, bh = bw * (658/1170);
+  const ox = -70 + Math.sin(sc * 0.00045) * 34 - 34;
+  ctx.drawImage(img, ox, FIELD_H - bh + 6, bw, bh);
 }
 
 function render(){
@@ -845,24 +1081,37 @@ function render(){
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, FIELD_H);
   if(G && G.shake > 0) ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
   const sc = G ? G.scroll : 0;
-  if(IMG.bg01L1 && IMG.bg01L2 && IMG.bg01L3 && IMG.bg01L4){
-    /* delivered 4-layer parallax for STAGE 01 (sky / far / near / cloud sea) */
-    const bw = 962, bh = bw * (658/1170);
-    ctx.drawImage(IMG.bg01L1, 0, FIELD_H - bh, bw, bh);
-    drawParLayer(IMG.bg01L2, 0.15, sc);
-    drawParLayer(IMG.bg01L3, 0.35, sc);
-    drawParLayer(IMG.bg01L4, 0.8, sc);
-  } else if(IMG.bg01){
-    const bw = 1100, bh = bw * (658/1170);
-    const ox = -70 + Math.sin(sc * 0.00045) * 34 - 34;
-    ctx.drawImage(IMG.bg01, ox, FIELD_H - bh + 6, bw, bh);
+  const sid = G ? G.stageId : 1;
+  let deliveredClouds = false;
+  if(sid === 1){
+    if(IMG.bg01L1 && IMG.bg01L2 && IMG.bg01L3 && IMG.bg01L4){
+      drawStageLayers({l1:IMG.bg01L1, l2:IMG.bg01L2, l3:IMG.bg01L3, l4:IMG.bg01L4}, {}, sc);
+      deliveredClouds = true;
+    } else if(IMG.bg01){
+      drawSingleBg(IMG.bg01, sc);
+    } else {
+      /* distant pavilions */
+      ctx.fillStyle = "rgba(31,110,120,.35)";
+      for(let i=0;i<5;i++){
+        const x = ((i*260 - (sc*0.3 % 1300)) + 1300) % 1300 - 170;
+        ctx.fillRect(x, FIELD_H-150, 16, 150);
+        ctx.beginPath(); ctx.arc(x+8, FIELD_H-158, 26, Math.PI, 0); ctx.fill();
+      }
+    }
+  } else if(sid === 2){
+    if(IMG.bg02L1 && IMG.bg02L4){
+      drawStageLayers({l1:IMG.bg02L1, l2:IMG.bg02L2, l3:IMG.bg02L3, l4:IMG.bg02L4}, {y4:80}, sc);
+      deliveredClouds = true;
+    } else if(IMG.bg02) drawSingleBg(IMG.bg02, sc);
+  } else if(sid === 3){
+    if(IMG.bg03L1 && IMG.bg03L4){
+      drawStageLayers({l1:IMG.bg03L1, l2:IMG.bg03L2, l3:IMG.bg03L3, l4:IMG.bg03L4}, {y4:110}, sc);
+      deliveredClouds = true;
+    } else if(IMG.bg03) drawSingleBg(IMG.bg03, sc);
   } else {
-    /* distant pavilions */
-    ctx.fillStyle = "rgba(31,110,120,.35)";
-    for(let i=0;i<5;i++){
-      const x = ((i*260 - (sc*0.3 % 1300)) + 1300) % 1300 - 170;
-      ctx.fillRect(x, FIELD_H-150, 16, 150);
-      ctx.beginPath(); ctx.arc(x+8, FIELD_H-158, 26, Math.PI, 0); ctx.fill();
+    if(IMG.bg04L1){
+      drawStageLayers({l1:IMG.bg04L1, l2:IMG.bg04L2, l4:IMG.bg04L3}, {y4:60}, sc);
+      deliveredClouds = true;
     }
   }
   /* clouds */
@@ -876,13 +1125,32 @@ function render(){
     ctx.ellipse(x-34, y+6, 34, 11, 0, 0, Math.PI*2);
     ctx.fill();
   }
-  /* sea of clouds at bottom */
-  ctx.fillStyle = "rgba(242,235,224,.95)";
-  for(let i=0;i<6;i++){
-    const x = ((i*220 - (sc*0.8 % 1320)) + 1320) % 1320 - 200;
-    ctx.beginPath(); ctx.ellipse(x, FIELD_H+16, 130, 34, 0, 0, Math.PI*2); ctx.fill();
+  /* sea of clouds at bottom (code-drawn only when no delivered cloud layer) */
+  if(!deliveredClouds){
+    ctx.fillStyle = "rgba(242,235,224,.95)";
+    for(let i=0;i<6;i++){
+      const x = ((i*220 - (sc*0.8 % 1320)) + 1320) % 1320 - 200;
+      ctx.beginPath(); ctx.ellipse(x, FIELD_H+16, 130, 34, 0, 0, Math.PI*2); ctx.fill();
+    }
   }
   if(!G){ ctx.restore(); drawPanelIdle(); return; }
+
+  /* monorail trains (stage 02 parallel-run scenery) */
+  for(const tr of G.trains){
+    ctx.strokeStyle = "rgba(43,42,41,.5)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(tr.x - 30, tr.y + 27); ctx.lineTo(tr.x + tr.len + 30, tr.y + 27); ctx.stroke();
+    if(IMG.monorail){
+      ctx.drawImage(IMG.monorail, tr.x, tr.y - 22, tr.len, tr.len * (172/1144));
+    } else {
+      for(let i=0;i<3;i++){
+        const cx = tr.x + i * 102;
+        ctx.fillStyle = COL.charcoal; ctx.fillRect(cx + 2, tr.y - 14, 96, 36);
+        ctx.fillStyle = COL.chrome; ctx.fillRect(cx, tr.y - 16, 96, 36);
+        ctx.fillStyle = COL.orange; ctx.fillRect(cx, tr.y + 2, 96, 6);
+        ctx.fillStyle = COL.teal; ctx.fillRect(cx + 8, tr.y - 11, 80, 10);
+      }
+    }
+  }
 
   /* pillars (skyway gates) */
   for(const p of G.pillars){
@@ -895,6 +1163,12 @@ function render(){
     ctx.fillRect(p.x + 4, p.gapY - 8, 6, 8); ctx.fillRect(p.x + 4, p.gapY + p.gapH, 6, 8);
     ctx.fillStyle = "rgba(242,235,224,.25)";
     ctx.fillRect(p.x + 6, 0, 5, p.gapY - 8); ctx.fillRect(p.x + 6, p.gapY + p.gapH + 8, 5, FIELD_H);
+    if(p.arch){
+      ctx.strokeStyle = COL.charcoal; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(p.x + p.w/2, p.gapY + p.gapH/2, p.gapH/2 - 4, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = p.passed ? "rgba(224,165,38,.35)" : COL.mustard; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(p.x + p.w/2, p.gapY + p.gapH/2, p.gapH/2 - 4, 0, Math.PI*2); ctx.stroke();
+    }
   }
 
   /* contrail */
@@ -956,27 +1230,72 @@ function render(){
   for(const e of G.enemies){
     ctx.save(); ctx.translate(e.x, e.y);
     if(e.flash > 0){ ctx.globalAlpha = 0.55; }
-    if(e.type === "drone" && IMG.drone){
+    if(e.type === "gloria"){
+      if(IMG.gloria) ctx.drawImage(IMG.gloria, -235, -88, 470, 176);
+      else {
+        ctx.fillStyle = COL.charcoal;
+        ctx.beginPath(); ctx.moveTo(-215, 30); ctx.lineTo(-190, -52); ctx.lineTo(-60, -78); ctx.lineTo(120, -84); ctx.lineTo(205, -40); ctx.lineTo(215, 30); ctx.lineTo(180, 84); ctx.lineTo(-160, 84); ctx.closePath(); ctx.fill();
+        const fg = ctx.createLinearGradient(0, -84, 0, 84);
+        fg.addColorStop(0, "#6d6d66"); fg.addColorStop(1, "#3d3d39");
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.moveTo(-215, 24); ctx.lineTo(-190, -58); ctx.lineTo(-60, -84); ctx.lineTo(120, -90); ctx.lineTo(205, -46); ctx.lineTo(215, 24); ctx.lineTo(180, 78); ctx.lineTo(-160, 78); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = COL.mustard; ctx.fillRect(120, -118, 16, 34);
+      }
+      for(const p of e.parts){
+        if(p.dead){
+          ctx.fillStyle = "rgba(30,30,28,.85)";
+          ctx.beginPath(); ctx.arc(p.dx, p.dy, p.r + 2, 0, Math.PI*2); ctx.fill();
+          continue;
+        }
+        ctx.fillStyle = COL.charcoal; ctx.beginPath(); ctx.arc(p.dx, p.dy, p.r + 4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#5c5c56"; ctx.beginPath(); ctx.arc(p.dx, p.dy, p.r, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(p.dx, p.dy, 5, 0, Math.PI*2); ctx.fill();
+        if(p.hp < p.maxHp){
+          ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(p.dx - 18, p.dy - p.r - 13, 36, 5);
+          ctx.fillStyle = COL.orange; ctx.fillRect(p.dx - 17, p.dy - p.r - 12, 34 * clamp(p.hp/p.maxHp, 0, 1), 3);
+        }
+      }
+      if(e.phase === 2 && !e.core.dead){
+        const pulse = 1 + Math.sin(e.t * 6) * 0.12;
+        ctx.fillStyle = COL.orange;
+        ctx.beginPath(); ctx.arc(e.core.dx, e.core.dy, e.core.r * pulse, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = COL.mustard;
+        ctx.beginPath(); ctx.arc(e.core.dx, e.core.dy, e.core.r * 0.55 * pulse, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(e.core.dx - 30, e.core.dy - e.core.r - 16, 60, 6);
+        ctx.fillStyle = COL.orange; ctx.fillRect(e.core.dx - 29, e.core.dy - e.core.r - 15, 58 * clamp(e.core.hp/e.core.maxHp, 0, 1), 4);
+      }
+      ctx.fillStyle = COL.ivory; ctx.font = "800 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(e.phase === 1 ? "GLORIA — 外殻砲塔 " + e.parts.filter(p => !p.dead).length + " / 3" : "GLORIA — コア露出", 0, -104);
+    } else if((e.type === "drone" || e.type === "rear") && IMG.drone){
       ctx.drawImage(IMG.drone, -24, -9, 48, 17);
+    } else if(e.type === "interceptor" && IMG.weaver){
+      ctx.drawImage(IMG.weaver, -68, -17, 136, 34);
+      ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-52, -34, 104, 7);
+      ctx.fillStyle = COL.orange; ctx.fillRect(-51, -33, 102 * clamp(e.hp/e.maxHp, 0, 1), 5);
     } else if(e.type === "weaver" && IMG.weaver){
       ctx.drawImage(IMG.weaver, -30, -8, 60, 15);
-    } else if(e.type === "gunship" && IMG.gunship){
+    } else if((e.type === "gunship" || e.type === "railguard") && IMG.gunship){
       ctx.drawImage(IMG.gunship, -118, -47, 236, 93);
       ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-70, -62, 140, 7);
-      ctx.fillStyle = COL.orange; ctx.fillRect(-69, -61, 138 * clamp(e.hp/44, 0, 1), 5);
-    } else if(e.type === "drone"){
+      ctx.fillStyle = COL.orange; ctx.fillRect(-69, -61, 138 * clamp(e.hp/e.maxHp, 0, 1), 5);
+    } else if(e.type === "drone" || e.type === "rear"){
       ctx.fillStyle = COL.charcoal; ctx.beginPath(); ctx.ellipse(1, 2, 14, 8, 0, 0, Math.PI*2); ctx.fill();
       ctx.fillStyle = "#6d6d66"; ctx.beginPath(); ctx.ellipse(0, 0, 14, 8, 0, 0, Math.PI*2); ctx.fill();
       ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(-2, -2, 4, 0, Math.PI*2); ctx.fill();
       ctx.strokeStyle = COL.charcoal; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(-18, -12); ctx.moveTo(10, -6); ctx.lineTo(16, -12); ctx.stroke();
-    } else if(e.type === "weaver"){
+    } else if(e.type === "weaver" || e.type === "interceptor"){
+      if(e.type === "interceptor") ctx.scale(2.3, 2.3);
       ctx.fillStyle = COL.charcoal;
       ctx.beginPath(); ctx.moveTo(-16, 3); ctx.lineTo(14, 0); ctx.lineTo(-8, 10); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill();
       ctx.fillStyle = COL.teal;
       ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(14, -3); ctx.lineTo(-8, 7); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fill();
       ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(2, -1, 3.4, 0, Math.PI*2); ctx.fill();
-    } else if(e.type === "gunship"){
+      if(e.type === "interceptor"){
+        ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-23, -15, 46, 3.4);
+        ctx.fillStyle = COL.orange; ctx.fillRect(-22.5, -14.5, 45 * clamp(e.hp/e.maxHp, 0, 1), 2.4);
+      }
+    } else if(e.type === "gunship" || e.type === "railguard"){
       ctx.fillStyle = COL.charcoal;
       ctx.beginPath(); ctx.moveTo(-52, 6); ctx.lineTo(-10, -22); ctx.lineTo(38, -16); ctx.lineTo(52, 0); ctx.lineTo(38, 18); ctx.lineTo(-16, 24); ctx.closePath(); ctx.fill();
       const gg = ctx.createLinearGradient(0, -22, 0, 24);
@@ -986,10 +1305,10 @@ function render(){
       ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(-26, 0, 7, 0, Math.PI*2); ctx.fill();
       ctx.fillStyle = COL.mustard; ctx.fillRect(-6, -27, 20, 5);
       ctx.fillStyle = COL.ivory; ctx.font = "700 10px sans-serif"; ctx.textAlign = "left";
-      ctx.fillText("COMMAND", -48, 34);
+      ctx.fillText(e.type === "railguard" ? "RAIL GUARD" : "COMMAND", -48, 34);
       /* hp bar */
       ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-52, -42, 104, 7);
-      ctx.fillStyle = COL.orange; ctx.fillRect(-51, -41, 102 * clamp(e.hp/44, 0, 1), 5);
+      ctx.fillStyle = COL.orange; ctx.fillRect(-51, -41, 102 * clamp(e.hp/e.maxHp, 0, 1), 5);
     }
     ctx.restore();
   }
@@ -1052,7 +1371,7 @@ function drawPanel(){
   ctx.font = "700 8.5px monospace"; ctx.fillText(String(Math.round(alt)).padStart(5, "0"), 0, -13);
   ctx.restore();
   ctx.fillStyle = COL.chrome; ctx.font = "700 9px sans-serif"; ctx.textAlign = "left";
-  ctx.fillText("STAGE 01 — EXPO SKYWAY", 88, y0 + 18);
+  ctx.fillText("STAGE 0" + G.stageId + " — " + (STAGES[G.stageId-1] || STAGES[0]).sub, 88, y0 + 18);
   ctx.fillStyle = G.form === "jet" ? COL.mustard : COL.orange;
   ctx.font = "800 12px sans-serif";
   ctx.fillText(G.form === "jet" ? "JET MODE" : (G.motherAlive ? "SEPARATED — AUTOPILOT LINK" : "SUIT ONLY"), 88, y0 + 38);
@@ -1194,7 +1513,7 @@ function openBrief(st){
   $("briefTitle").textContent = "STAGE 0" + st.id + " ― " + st.name;
   $("briefSub").textContent = st.sub;
   $("briefText").textContent = st.brief || "このステージは本制作で実装されます。垂直スライスでは STAGE 01 の区間をお試しいただけます。";
-  $("btnLaunch").textContent = st.id === 1 ? "出撃" : "出撃（スライスでは STAGE 01 区間）";
+  $("btnLaunch").textContent = "出撃";
   showAll("briefScreen");
 }
 $("btnBriefBack").addEventListener("click", openSelect);
