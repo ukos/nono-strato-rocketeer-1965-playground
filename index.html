@@ -128,7 +128,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">ALL STAGES v0.2.2</div>
+        <div class="ver">ALL STAGES v0.2.3</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -1268,7 +1268,7 @@ function render(){
     ctx.fillStyle = COL.teal; ctx.font = "700 9px sans-serif"; ctx.textAlign = "center";
     ctx.fillText("AUTOPILOT", G.mx, G.my - 26);
     /* mother shield arc */
-    ctx.strokeStyle = COL.mustard; ctx.lineWidth = 3;
+    ctx.strokeStyle = COL.mustard; ctx.lineWidth = 5.5;
     ctx.beginPath(); ctx.arc(G.mx, G.my, 30, -Math.PI/2, -Math.PI/2 + Math.PI*2 * (G.motherShield/100)); ctx.stroke();
   }
   /* player */
