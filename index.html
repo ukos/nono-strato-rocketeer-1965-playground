@@ -32,6 +32,13 @@
     #titleScreen{background:linear-gradient(180deg,#7db3c4 0%,#a8c8cf 55%,#e9e2d2 100%);}
   }
 
+  /* landscape only: rotate prompt in portrait */
+  #rotateNote{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:linear-gradient(180deg,#7db3c4 0%,#a8c8cf 55%,#e9e2d2 100%);color:var(--charcoal);text-align:center;padding:24px;}
+  #rotateNote .big{font-size:22px;font-weight:800;letter-spacing:.14em;}
+  #rotateNote .small{font-size:13px;letter-spacing:.1em;opacity:.8;}
+  @media (orientation:portrait){ #rotateNote{display:flex;} }
+
   /* ---------- title ---------- */
   #titleScreen{background:linear-gradient(180deg,#7db3c4 0%,#a8c8cf 55%,#e9e2d2 100%);}
   .title-inner{position:absolute;inset:0;padding:calc(env(safe-area-inset-top,0px) + 20px) 20px 20px;
@@ -144,7 +151,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">ALL STAGES v0.2.5</div>
+        <div class="ver">ALL STAGES v0.2.6</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -213,6 +220,11 @@
   </dialog>
 </div>
 
+<div id="rotateNote" role="note">
+  <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><g fill="none" stroke="#2B2A29" stroke-width="3"><rect x="24" y="10" width="24" height="44" rx="4"/><path d="M52 22a14 14 0 0 1 4 10" stroke="#D95B30"/><path d="M56 26v6h-6" stroke="#D95B30"/></g></svg>
+  <div class="big">横向きにしてください</div>
+  <div class="small">STRATO-ROCKETEER: 1965 は横向き画面専用です</div>
+</div>
 <script>
 "use strict";
 /* ================================================================
@@ -220,6 +232,10 @@
    仕様 v0.1（設計計画の推奨案で確定、2026-12-21）
    ================================================================ */
 const W = 960, H = 540, PANEL_H = 64, FIELD_H = H - PANEL_H;
+const mqPortrait = window.matchMedia ? window.matchMedia("(orientation: portrait)") : null;
+function onOrientChange(){ if(mqPortrait && mqPortrait.matches && state === "play") paused = true; }
+if(mqPortrait && mqPortrait.addEventListener) mqPortrait.addEventListener("change", onOrientChange);
+else if(mqPortrait && mqPortrait.addListener) mqPortrait.addListener(onOrientChange);
 const COL = { teal:"#1F6E78", tealDark:"#16393E", ivory:"#F2EBE0", charcoal:"#2B2A29",
               orange:"#D95B30", mustard:"#E0A526", chrome:"#B8B8B2", sky:"#7DB3C4" };
 const SAVE_KEY = "strato_rocketeer_1965_save_v1";
