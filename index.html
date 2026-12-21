@@ -113,7 +113,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">VERTICAL SLICE v0.1.1</div>
+        <div class="ver">VERTICAL SLICE v0.1.2</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -298,6 +298,10 @@ loadImg("drone", "sprite-drone.png");
 loadImg("weaver", "sprite-weaver.png");
 loadImg("gunship", "sprite-gunship.png");
 loadImg("bg01", "bg-stage01-skyway.jpg");
+loadImg("bg01L1", "bg01-layer1-sky.jpg");
+loadImg("bg01L2", "bg01-layer2-far.png");
+loadImg("bg01L3", "bg01-layer3-near.png");
+loadImg("bg01L4", "bg01-layer4-clouds.png");
 
 /* ---------------- stage data (data-separated, spec 2-2) ---------------- */
 const STAGES = [
@@ -799,6 +803,24 @@ function drawSuit(x, y, rollT){
   ctx.fillStyle = COL.orange; ctx.fillRect(-6.4, -9.4, 12.8, 2.4); /* helmet band */
   ctx.restore();
 }
+/* mirror-tiled parallax layer: alternating flipped copies hide the seam */
+function drawParLayer(img, factor, sc){
+  const w = 962, h = w * (658/1170), y = FIELD_H - h;
+  const total = sc * factor;
+  let off = total % w; if(off < 0) off += w;
+  const base = Math.floor(total / w);
+  for(let k = 0; k < 3; k++){
+    const tile = base + k - 1;
+    const x = -off + (k - 1) * w;
+    if(((tile % 2) + 2) % 2 === 1){
+      ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, 0, w, h); ctx.restore();
+    } else {
+      ctx.drawImage(img, x, y, w, h);
+    }
+  }
+}
+
 function render(){
   ctx.save();
   /* sky */
@@ -807,8 +829,14 @@ function render(){
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, FIELD_H);
   if(G && G.shake > 0) ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
   const sc = G ? G.scroll : 0;
-  if(IMG.bg01){
-    /* delivered stage-01 backdrop: slow drift pan, code clouds stay as near layer */
+  if(IMG.bg01L1 && IMG.bg01L2 && IMG.bg01L3 && IMG.bg01L4){
+    /* delivered 4-layer parallax for STAGE 01 (sky / far / near / cloud sea) */
+    const bw = 962, bh = bw * (658/1170);
+    ctx.drawImage(IMG.bg01L1, 0, FIELD_H - bh, bw, bh);
+    drawParLayer(IMG.bg01L2, 0.15, sc);
+    drawParLayer(IMG.bg01L3, 0.35, sc);
+    drawParLayer(IMG.bg01L4, 0.8, sc);
+  } else if(IMG.bg01){
     const bw = 1100, bh = bw * (658/1170);
     const ox = -70 + Math.sin(sc * 0.00045) * 34 - 34;
     ctx.drawImage(IMG.bg01, ox, FIELD_H - bh + 6, bw, bh);
