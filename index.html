@@ -49,13 +49,16 @@
     display:flex;align-items:center;justify-content:center;text-align:center;font-family:inherit;}
   .tbtn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--charcoal);}
   .tbtn.primary{background:var(--orange);color:var(--ivory);}
-  .tbtn.small{height:44px;font-size:14px;}
   .tbtn:disabled{opacity:.45;cursor:default;}
   .title-foot{margin-top:14px;font-size:11px;letter-spacing:.12em;color:var(--charcoal);text-align:center;opacity:.75;}
   @media (max-aspect-ratio:1/1){
     .title-inner{flex-direction:column;}
     .title-left{flex:none;height:auto;}
     .title-right{flex:1;justify-content:flex-start;}
+    /* portrait: buttons sit directly under the logo; the version chip goes below the menu */
+    .ver{order:2;align-self:flex-end;margin:12px 0 0;}
+    .menu{order:1;}
+    .title-foot{order:3;}
   }
 
   /* ---------- generic panels ---------- */
@@ -125,11 +128,11 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">VERTICAL SLICE v0.1.5</div>
+        <div class="ver">VERTICAL SLICE v0.1.6</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
-          <button class="tbtn small" id="btnSound">♪ ON</button>
+          <button class="tbtn" id="btnSound">♪ ON</button>
         </div>
         <div class="title-foot">横画面推奨 ／ ドラッグで移動 ／ 射撃は自動</div>
       </div>
