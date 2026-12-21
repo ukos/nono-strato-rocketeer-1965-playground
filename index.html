@@ -128,7 +128,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">ALL STAGES v0.2.3</div>
+        <div class="ver">ALL STAGES v0.2.4</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -785,11 +785,6 @@ function update(dt){
   G.py = clamp(G.py + mvy * spd * dt, 24, FIELD_H - 24);
   if(!suit){ G.mx = G.px; G.my = G.py; }
 
-  /* trail (contrail) */
-  G.trail.unshift({x: G.px - (suit ? 8 : 30), y: G.py + (suit ? 3 : 6)});
-  const trailMax = 14 + G.mult * 16;
-  while(G.trail.length > trailMax) G.trail.pop();
-  for(const p of G.trail) p.x -= dt * G.speed;
 
   /* ---- firing ---- */
   const canFire = G.overheated <= 0 && G.rollT <= 0;
@@ -1245,17 +1240,6 @@ function render(){
     }
   }
 
-  /* contrail */
-  if(G.trail.length > 2){
-    for(let pass=0; pass<2; pass++){
-      ctx.beginPath();
-      ctx.moveTo(G.trail[0].x, G.trail[0].y);
-      for(const p of G.trail) ctx.lineTo(p.x, p.y);
-      ctx.strokeStyle = pass === 0 ? "rgba(217,91,48,.5)" : "rgba(224,165,38,.65)";
-      ctx.lineWidth = (pass === 0 ? 5 : 2.6) * (0.7 + G.mult * 0.22);
-      ctx.lineCap = "round"; ctx.stroke();
-    }
-  }
 
   /* mothership */
   const blink = G.invuln > 0 && ((G.t*14)|0) % 2 === 0;
@@ -1430,30 +1414,39 @@ function drawPanel(){
   ctx.fillStyle = "#3a3936"; ctx.fillRect(0, y0 + 3, W, 2);
   if(!G) return;
   const cy = y0 + PANEL_H/2 + 2;
-  /* altimeter (round) */
-  ctx.save(); ctx.translate(52, cy);
-  ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI*2);
-  ctx.fillStyle = COL.ivory; ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = COL.chrome; ctx.stroke();
-  ctx.fillStyle = COL.charcoal; ctx.font = "700 7px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("ALT", 0, 12);
-  const alt = clamp(19650 - G.py * 18, 0, 19650);
-  const ang = -Math.PI*0.75 + (1 - G.py / FIELD_H) * Math.PI*1.5;
-  ctx.strokeStyle = COL.orange; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang)*17, Math.sin(ang)*17); ctx.stroke();
-  ctx.fillStyle = COL.charcoal; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI*2); ctx.fill();
-  ctx.font = "700 8.5px monospace"; ctx.fillText(String(Math.round(alt)).padStart(5, "0"), 0, -13);
-  ctx.restore();
-  ctx.fillStyle = COL.chrome; ctx.font = "700 9px sans-serif"; ctx.textAlign = "left";
-  ctx.fillText("STAGE 0" + G.stageId + " — " + (STAGES[G.stageId-1] || STAGES[0]).sub, 88, y0 + 18);
-  ctx.fillStyle = G.form === "jet" ? COL.mustard : COL.orange;
-  ctx.font = "800 12px sans-serif";
-  ctx.fillText(G.form === "jet" ? "JET MODE" : (G.motherAlive ? "SEPARATED — AUTOPILOT LINK" : "SUIT ONLY"), 88, y0 + 38);
+  /* field overlays: score top-center, chain top-right */
+  ctx.font = "800 16px monospace";
+  const scoreTxt = "SCORE " + String(G.score).padStart(6, "0");
+  const sw = ctx.measureText(scoreTxt).width + 26;
+  ctx.fillStyle = "rgba(43,42,41,.55)"; ctx.fillRect(W/2 - sw/2, 10, sw, 30);
+  ctx.fillStyle = COL.ivory; ctx.textAlign = "center";
+  ctx.fillText(scoreTxt, W/2, 32);
+  ctx.textAlign = "right";
+  ctx.fillStyle = COL.mustard; ctx.font = "900 20px sans-serif";
+  ctx.fillText("CHAIN \u00d7" + G.mult, W - 88, 36);
+  if(G.chainT > 0){
+    ctx.fillStyle = "rgba(43,42,41,.45)"; ctx.fillRect(W - 198, 44, 110, 6);
+    ctx.fillStyle = COL.mustard; ctx.fillRect(W - 198, 44, 110 * clamp(G.chainT/3, 0, 1), 6);
+  }
   ctx.fillStyle = COL.chrome; ctx.font = "700 10px sans-serif";
-  ctx.fillText("残機 " + Math.max(0, G.lives), 88, y0 + 54);
+  ctx.fillText("GRAZE " + G.graze, W - 88, 64);
+  ctx.textAlign = "left";
+
+  /* shield gauge (left, THRUST-sized) */
+  const sx = 18, swd = 300;
+  const shVal = G.form === "jet" ? G.shield : (G.motherAlive ? G.motherShield : 0);
+  ctx.fillStyle = COL.ivory; ctx.fillRect(sx, y0 + 10, swd, 34);
+  ctx.strokeStyle = COL.chrome; ctx.lineWidth = 2; ctx.strokeRect(sx, y0 + 10, swd, 34);
+  ctx.fillStyle = shVal > 30 ? COL.teal : COL.orange;
+  ctx.fillRect(sx + 3, y0 + 23, (swd - 6) * clamp(shVal/100, 0, 1), 18);
+  ctx.fillStyle = COL.charcoal; ctx.font = "700 8px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("SHIELD", sx + 6, y0 + 20);
+  ctx.fillStyle = shVal > 30 ? COL.teal : COL.orange;
+  ctx.font = "800 11px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(G.form === "jet" ? "SHIELD " + Math.ceil(G.shield) : (G.motherAlive ? "MOTHER SHIELD " + Math.ceil(G.motherShield) : "NO SHIELD"), sx + swd/2, y0 + 58);
 
   /* thrust VU (needle) center */
-  const vx = 330, vw = 300;
+  const vx = 342, vw = 300;
   ctx.fillStyle = COL.ivory; ctx.fillRect(vx, y0 + 10, vw, 34);
   ctx.strokeStyle = COL.chrome; ctx.lineWidth = 2; ctx.strokeRect(vx, y0 + 10, vw, 34);
   ctx.fillStyle = COL.orange; ctx.fillRect(vx + vw*0.78, y0 + 10, vw*0.22, 34);
@@ -1471,24 +1464,27 @@ function drawPanel(){
   ctx.fillText(G.overheated > 0 ? "OVERHEAT" : "VU " + Math.round(G.heat), vx + vw/2, y0 + 58);
   if(G.ventCd > 0){ ctx.fillStyle = COL.chrome; ctx.font = "700 9px sans-serif"; ctx.fillText("VENT " + G.ventCd.toFixed(1), vx + vw - 30, y0 + 58); }
 
-  /* right: shield + chain + score */
-  const rx = 668;
+  /* right: altimeter + stage / mode / lives */
+  ctx.save(); ctx.translate(688, cy);
+  ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI*2);
+  ctx.fillStyle = COL.ivory; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = COL.chrome; ctx.stroke();
+  ctx.fillStyle = COL.charcoal; ctx.font = "700 7px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("ALT", 0, 12);
+  const alt = clamp(19650 - G.py * 18, 0, 19650);
+  const ang = -Math.PI*0.75 + (1 - G.py / FIELD_H) * Math.PI*1.5;
+  ctx.strokeStyle = COL.orange; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang)*17, Math.sin(ang)*17); ctx.stroke();
+  ctx.fillStyle = COL.charcoal; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI*2); ctx.fill();
+  ctx.font = "700 8.5px monospace"; ctx.fillText(String(Math.round(alt)).padStart(5, "0"), 0, -13);
+  ctx.restore();
   ctx.fillStyle = COL.chrome; ctx.font = "700 9px sans-serif"; ctx.textAlign = "left";
-  ctx.fillText("SHIELD", rx, y0 + 18);
-  ctx.fillStyle = "#3a3936"; ctx.fillRect(rx + 48, y0 + 9, 130, 11);
-  ctx.fillStyle = G.shield > 30 ? COL.teal : COL.orange;
-  ctx.fillRect(rx + 49, y0 + 10, 128 * (G.shield/100), 9);
-  ctx.strokeStyle = COL.chrome; ctx.strokeRect(rx + 48, y0 + 9, 130, 11);
-  ctx.fillStyle = COL.mustard; ctx.font = "900 19px sans-serif";
-  ctx.fillText("CHAIN ×" + G.mult, rx, y0 + 42);
-  if(G.chainT > 0){
-    ctx.fillStyle = "#3a3936"; ctx.fillRect(rx + 118, y0 + 30, 60, 6);
-    ctx.fillStyle = COL.mustard; ctx.fillRect(rx + 118, y0 + 30, 60 * clamp(G.chainT/3, 0, 1), 6);
-  }
-  ctx.fillStyle = COL.chrome; ctx.font = "700 9px sans-serif";
-  ctx.fillText("GRAZE " + G.graze, rx, y0 + 56);
-  ctx.fillStyle = COL.ivory; ctx.font = "800 15px monospace"; ctx.textAlign = "right";
-  ctx.fillText("SCORE " + String(G.score).padStart(6, "0"), W - 14, y0 + 40);
+  ctx.fillText("STAGE 0" + G.stageId + " \u2014 " + (STAGES[G.stageId-1] || STAGES[0]).sub, 724, y0 + 18);
+  ctx.fillStyle = G.form === "jet" ? COL.mustard : COL.orange;
+  ctx.font = "800 12px sans-serif";
+  ctx.fillText(G.form === "jet" ? "JET MODE" : (G.motherAlive ? "SEPARATED" : "SUIT ONLY"), 724, y0 + 38);
+  ctx.fillStyle = COL.chrome; ctx.font = "700 10px sans-serif";
+  ctx.fillText("\u6b8b\u6a5f " + Math.max(0, G.lives), 724, y0 + 54);
 
   /* hint caption */
   if(G.hintT > 0){
