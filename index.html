@@ -15,10 +15,11 @@
     --orange:#D95B30; --mustard:#E0A526; --chrome:#B8B8B2;
   }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{height:100%;background:var(--teal-dark);overflow:hidden;}
+  html,body{height:100%;background:var(--teal-dark);overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;}
   body{font-family:"Avenir Next","Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif;color:var(--charcoal);
        display:flex;align-items:center;justify-content:center;}
-  #stage{position:relative;width:100vw;height:100dvh;background:#0e2a2e;overflow:hidden;}
+  #stage{position:relative;width:100vw;height:100dvh;background:#0e2a2e;overflow:hidden;touch-action:none;}
   @media (min-aspect-ratio:16/9){ #stage{width:177.78dvh;height:100dvh;} }
   @media (max-aspect-ratio:16/9){ #stage{width:100vw;height:56.25vw;} }
   canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
@@ -88,6 +89,10 @@
     display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;-webkit-user-select:none;}
   .gbtn:active{background:var(--mustard);}
   .gbtn.hidden{display:none;}
+  #stickBase{position:absolute;pointer-events:auto;left:18px;bottom:calc(12% + 14px);width:112px;height:112px;
+    border-radius:50%;border:3px solid rgba(43,42,41,.85);background:rgba(242,235,224,.25);touch-action:none;}
+  #stickKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+    border:3px solid var(--charcoal);background:rgba(242,235,224,.92);box-shadow:3px 3px 0 rgba(43,42,41,.55);pointer-events:none;}
   #btnEject{right:18px;bottom:calc(12% + 14px);}
   #btnRoll{right:106px;bottom:calc(12% + 14px);}
   #btnPause{position:absolute;pointer-events:auto;top:calc(env(safe-area-inset-top,0px) + 8px);right:10px;width:42px;height:42px;
@@ -109,6 +114,7 @@
   <div class="noise"></div>
 
   <div id="touchUI">
+    <div id="stickBase"><div id="stickKnob"></div></div>
     <button class="gbtn" id="btnEject">分離</button>
     <button class="gbtn hidden" id="btnRoll">ロール</button>
     <button id="btnPause">II</button>
@@ -119,7 +125,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">VERTICAL SLICE v0.1.4</div>
+        <div class="ver">VERTICAL SLICE v0.1.5</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -581,6 +587,7 @@ function update(dt){
   if(keys.ArrowUp || keys.KeyW) mvy -= 1;
   if(keys.ArrowDown || keys.KeyS) mvy += 1;
   if(touchMove){ mvx += clamp(touchMove.dx / 46, -1.4, 1.4); mvy += clamp(touchMove.dy / 46, -1.4, 1.4); }
+  if(stickVec.x || stickVec.y){ mvx += stickVec.x * 1.4; mvy += stickVec.y * 1.4; }
   const ml = Math.hypot(mvx, mvy); if(ml > 1){ mvx /= ml; mvy /= ml; }
   G.px = clamp(G.px + mvx * spd * dt, 26, W - 30);
   G.py = clamp(G.py + mvy * spd * dt, 24, FIELD_H - 24);
@@ -1223,6 +1230,47 @@ const touchEnd = e => {
   }
 };
 cv.addEventListener("touchend", touchEnd); cv.addEventListener("touchcancel", touchEnd);
+
+/* virtual stick (bottom-left): knob offset drives movement */
+const stickVec = {x:0, y:0};
+let stickId = null;
+const stickBaseEl = $("stickBase"), stickKnobEl = $("stickKnob");
+function stickSet(dx, dy){
+  const max = 34, l = Math.hypot(dx, dy);
+  let vx = dx, vy = dy;
+  if(l > max){ vx = dx / l * max; vy = dy / l * max; }
+  stickKnobEl.style.transform = "translate(" + vx + "px," + vy + "px)";
+  stickVec.x = Math.abs(dx) > 5 ? clamp(dx / max, -1, 1) : 0;
+  stickVec.y = Math.abs(dy) > 5 ? clamp(dy / max, -1, 1) : 0;
+}
+function stickPos(e){
+  const r = stickBaseEl.getBoundingClientRect();
+  return { dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2) };
+}
+stickBaseEl.addEventListener("pointerdown", e => {
+  stickId = e.pointerId;
+  try{ stickBaseEl.setPointerCapture(e.pointerId); }catch(_){ }
+  const p = stickPos(e); stickSet(p.dx, p.dy);
+  e.preventDefault();
+});
+stickBaseEl.addEventListener("pointermove", e => {
+  if(e.pointerId !== stickId) return;
+  const p = stickPos(e); stickSet(p.dx, p.dy);
+});
+const stickEnd = e => {
+  if(e.pointerId !== stickId) return;
+  stickId = null; stickVec.x = 0; stickVec.y = 0;
+  stickKnobEl.style.transform = "translate(0px,0px)";
+};
+stickBaseEl.addEventListener("pointerup", stickEnd);
+stickBaseEl.addEventListener("pointercancel", stickEnd);
+
+/* long-press guards: no callout / text selection / rubber-band scroll during play */
+document.addEventListener("contextmenu", e => { if(e.target.closest && e.target.closest("#stage")) e.preventDefault(); });
+document.addEventListener("gesturestart", e => e.preventDefault());
+$("stage").addEventListener("touchmove", e => {
+  if($("touchUI").classList.contains("on")) e.preventDefault();
+}, {passive:false});
 let mouseDown = false;
 cv.addEventListener("mousedown", e => { mouseDown = true; const p = canvasPos(e.clientX, e.clientY); touchMove = {id:"m", sx:p.x, sy:p.y, dx:0, dy:0}; });
 window.addEventListener("mousemove", e => {
