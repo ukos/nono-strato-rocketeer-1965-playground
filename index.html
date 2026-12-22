@@ -151,7 +151,7 @@
     <div class="title-inner">
       <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
       <div class="title-right">
-        <div class="ver">ALL STAGES v0.2.6</div>
+        <div class="ver">ALL STAGES v0.2.7</div>
         <div class="menu">
           <button class="tbtn primary" id="btnNew">はじめから</button>
           <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
@@ -329,6 +329,7 @@ const AudioSys = {
       case "charge": this.tone(220, 0.5, "sawtooth", 0.06, null, 880); break;
       case "strato": this.tone(160, 0.5, "sawtooth", 0.30, null, 1400); this.noise(0.45, 0.25, 1800); break;
       case "warn":  this.tone(1046, 0.09, "square", 0.07); this.tone(1046, 0.09, "square", 0.07, null, null, 0.14); break;
+      case "talk":  this.tone(720, 0.045, "square", 0.04); this.tone(920, 0.05, "square", 0.035, null, null, 0.055); break;
       case "roll":  this.noise(0.22, 0.14, 1600); break;
       case "hit":   this.noise(0.15, 0.25, 500); this.tone(220, 0.15, "square", 0.15, null, 110); break;
       case "shieldhit": this.tone(740, 0.08, "square", 0.10, null, 370); break;
@@ -344,6 +345,7 @@ function loadImg(key, src){
 }
 loadImg("mother", "sprite-mothership.png");
 loadImg("suit", "sprite-rocketeer.png");
+loadImg("sayFace", "say-pilot.png");
 loadImg("drone", "sprite-drone.png");
 loadImg("weaver", "sprite-weaver.png");
 loadImg("gunship", "sprite-gunship.png");
@@ -425,10 +427,10 @@ const CALLS = {
 function callout(kind){
   const pool = CALLS[kind];
   if(!pool || !G) return;
-  if(typeof pool === "string"){ hint(pool); return; }
+  if(typeof pool === "string"){ say(pool); return; }
   const i = (G.callIdx[kind] || 0) % pool.length;
   G.callIdx[kind] = (G.callIdx[kind] || 0) + 1;
-  hint(pool[i]);
+  say(pool[i]);
 }
 const ENDING_TEXT = "『グロリア』の沈黙とともに、1965年の青空へ伸びる大航路が完全に開かれた。コントレイル・チェインの白い軌跡は雲海を照らし、パビリオンとモノレールを再びひとつにつなぐ。STRATO-ROCKETEER: 1965の任務はここに完結し、人々は自由な翼で次の時代へと飛び立つ。";
 
@@ -459,7 +461,7 @@ function newRun(stageId, continued){
     speed: (STAGES[stageId-1] || STAGES[0]).speed,
     trail:[], spawnIdx:0, bossSpawned:false, bossDead:false, clearT:0,
     hint:"", hintT:0, warned:false, finished:false,
-    callIdx:{eject:0, dock:0, arch:0, turret:0}, multShown:1
+    callIdx:{eject:0, dock:0, arch:0, turret:0}, multShown:1, say:null, sayQ:[]
   };
 }
 function multOf(chain){ return clamp(1 + Math.floor(chain/8), 1, 8); }
@@ -532,18 +534,18 @@ function spawnEnemy(s){
   else if(s.type === "gunship"){
     G.enemies.push({type:"gunship", x:W+90, y:FIELD_H/2, hp:44, maxHp:44, t:0, r:40, score:5000, fireT:1.2, fireT2:2.6, phase:0});
     G.bossSpawned = true;
-    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "指揮機接近", COL.orange, 22);
+    say((STAGES[G.stageId-1] || {}).teleop || "指揮機接近");
   }
   else if(s.type === "railguard"){
     G.enemies.push({type:"railguard", x:W+90, y:FIELD_H/2, hp:56, maxHp:56, t:0, r:40, score:6000, fireT:1.1, fireT2:2.6, phase:0});
     G.bossSpawned = true;
-    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "防衛車両接近", COL.orange, 22);
+    say((STAGES[G.stageId-1] || {}).teleop || "防衛車両接近");
   }
   else if(s.type === "interceptor"){
     G.enemies.push({type:"interceptor", x:W+90, y:FIELD_H/2, baseY:FIELD_H/2, hp:58, maxHp:58, t:0, r:26, score:7000,
       fireT:1.4, fireT2:3.2, mode:"hover", modeT:2.6, vx:0});
     G.bossSpawned = true;
-    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "大型迎撃機 接近", COL.orange, 22);
+    say((STAGES[G.stageId-1] || {}).teleop || "大型迎撃機 接近");
   }
   else if(s.type === "gloria"){
     G.enemies.push({type:"gloria", x:W+150, y:FIELD_H/2, hp:9999, t:0, r:40, score:0, phase:1,
@@ -554,7 +556,7 @@ function spawnEnemy(s){
       ],
       core:{dx:0, dy:12, r:22, hp:64, maxHp:64, dead:false, fireT:2.2, fireT2:1.1}});
     G.bossSpawned = true;
-    showText(W/2, 90, (STAGES[G.stageId-1] || {}).teleop || "飛行要塞『グロリア』", COL.orange, 24);
+    say((STAGES[G.stageId-1] || {}).teleop || "飛行要塞『グロリア』");
     hint("外殻の砲塔をすべて潰すと、コアが露出します");
   }
   else if(s.type === "train")
@@ -566,6 +568,65 @@ function showText(x, y, str, color, size){
   G.texts.push({x, y, str, color:color||COL.ivory, size:size||15, t:0, life:1.6});
 }
 function hint(str){ G.hint = str; G.hintT = 3.2; }
+/* ---- pilot speech card (right side, typewriter) ---- */
+function say(str){
+  if(!G || !str) return;
+  if(G.say){ if(G.sayQ.length < 3 && G.say.str !== str) G.sayQ.push(str); return; }
+  G.say = {str, age:0, shown:0};
+  AudioSys.se("talk");
+}
+function wrapText(str, maxW, font){
+  ctx.font = font;
+  const lines = []; let cur = "";
+  for(const ch of str){
+    if(cur && ctx.measureText(cur + ch).width > maxW){ lines.push(cur); cur = ch; }
+    else cur += ch;
+  }
+  if(cur) lines.push(cur);
+  return lines;
+}
+function drawSay(){
+  if(!G || !G.say) return;
+  const a = G.say;
+  const font = "600 13.5px sans-serif";
+  const lines = wrapText(a.str, 236, font);
+  const cardW = 330, cardH = Math.max(64, 30 + lines.length * 19 + 12);
+  const total = a.str.length * 0.028 + 1.7;
+  const pin = clamp(a.age / 0.22, 0, 1);
+  const off = (1 - pin) * (1 - pin) * (cardW + 24);
+  let alpha = 1;
+  if(a.age > total - 0.3) alpha = clamp((total - a.age) / 0.3, 0, 1);
+  const x = W - 16 - cardW + off, y = 84;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = COL.charcoal; ctx.fillRect(x + 5, y + 5, cardW, cardH);
+  ctx.fillStyle = COL.ivory; ctx.fillRect(x, y, cardW, cardH);
+  ctx.lineWidth = 3; ctx.strokeStyle = COL.charcoal; ctx.strokeRect(x, y, cardW, cardH);
+  /* portrait (adopted character art) */
+  const pcx = x + 34, pcy = y + cardH/2 + 3, pr = 22;
+  ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI*2); ctx.fillStyle = COL.teal; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI*2); ctx.clip();
+  if(IMG.sayFace) ctx.drawImage(IMG.sayFace, pcx - pr, pcy - pr, pr*2, pr*2);
+  else if(IMG.suit){ const iw = IMG.suit.naturalWidth, ih = IMG.suit.naturalHeight, sw2 = iw*0.52, sh2 = ih*0.52; ctx.drawImage(IMG.suit, (iw-sw2)/2, ih*0.02, sw2, sh2, pcx - pr, pcy - pr, pr*2, pr*2); }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI*2); ctx.lineWidth = 2.5; ctx.strokeStyle = COL.charcoal; ctx.stroke();
+  /* name plate */
+  ctx.fillStyle = COL.teal; ctx.fillRect(x + 64, y - 11, 88, 20);
+  ctx.lineWidth = 2; ctx.strokeStyle = COL.charcoal; ctx.strokeRect(x + 64, y - 11, 88, 20);
+  ctx.fillStyle = COL.ivory; ctx.font = "800 11.5px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("\u30d1\u30a4\u30ed\u30c3\u30c8", x + 108, y + 3.5);
+  /* dialogue (typewriter) */
+  ctx.fillStyle = COL.charcoal; ctx.font = font; ctx.textAlign = "left";
+  let remain = a.shown;
+  for(let i = 0; i < lines.length && remain > 0; i++){
+    ctx.fillText(lines[i].slice(0, remain), x + 66, y + 33 + i * 19);
+    remain -= lines[i].length;
+  }
+  if(a.shown >= a.str.length && ((a.age * 2) | 0) % 2 === 0){
+    ctx.fillStyle = COL.mustard;
+    ctx.beginPath(); ctx.moveTo(x + cardW - 19, y + cardH - 14); ctx.lineTo(x + cardW - 9, y + cardH - 14); ctx.lineTo(x + cardW - 14, y + cardH - 7); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
 
 /* ---------------- core actions ---------------- */
 function vent(amount){
@@ -634,7 +695,7 @@ function damageGloriaPart(e, part, dmg, byForm){
       boom(e.x, e.y, 42); AudioSys.se("bigexpl");
       showText(W/2, 120, "コア破壊", COL.mustard, 26);
       const kt = (STAGES[G.stageId-1] || {}).kill;
-      if(kt) showText(W/2, 152, kt, COL.ivory, 17);
+      if(kt) say(kt);
     } else {
       callout("turret");
       if(e.parts.every(p => p.dead)){
@@ -669,7 +730,7 @@ function damageEnemy(e, dmg, byForm){
     if(isBoss){
       G.bossDead = true; G.clearT = 1.6; G.shake = 12; G.flash = 0.5;
       const kt = (STAGES[G.stageId-1] || {}).kill;
-      if(kt) showText(W/2, 120, kt, COL.ivory, 17);
+      if(kt) say(kt);
     }
   }
 }
@@ -682,7 +743,7 @@ function addChain(n){
   G.chain += n; G.chainT = 3.0;
   G.mult = multOf(G.chain);
   if(G.mult > G.maxMult) G.maxMult = G.mult;
-  if(G.mult > G.multShown){ G.multShown = G.mult; if(G.hintT <= 0) callout("graze"); }
+  if(G.mult > G.multShown){ G.multShown = G.mult; if(!G.say) callout("graze"); }
 }
 function boom(x, y, n){
   for(let i=0;i<n;i++){
@@ -747,7 +808,7 @@ function startRun(stageId, continued){
   showAll(null); $("touchUI").classList.add("on");
   hint("ドラッグで移動。射撃は自動です");
   const so = (STAGES[stageId-1] || {}).sortie;
-  if(so) showText(W/2, 96, so, COL.ivory, 19);
+  if(so) say(so);
 }
 function finishRun(cleared){
   if(!G || G.finished) return;
@@ -795,6 +856,14 @@ function update(dt){
   if(G.rollCd > 0) G.rollCd -= dt;
   if(G.burstT > 0) G.burstT -= dt;
   if(G.hintT > 0) G.hintT -= dt;
+  if(G.say){
+    const sa = G.say; sa.age += dt;
+    sa.shown = Math.min(sa.str.length, Math.floor(sa.age / 0.028));
+    if(sa.age > sa.str.length * 0.028 + 1.7){
+      G.say = G.sayQ.length ? {str:G.sayQ.shift(), age:0, shown:0} : null;
+      if(G.say) AudioSys.se("talk");
+    }
+  }
   if(G.clearT > 0){ G.clearT -= dt; if(G.clearT <= 0){ finishRun(true); return; } }
 
   /* spawns */
@@ -1430,6 +1499,7 @@ function render(){
     ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y);
   }
   ctx.globalAlpha = 1;
+  drawSay();
   if(G.flash > 0){ ctx.fillStyle = "rgba(242,235,224," + (G.flash*0.7) + ")"; ctx.fillRect(0, 0, W, FIELD_H); }
   if(G.overheated > 0){ ctx.fillStyle = "rgba(217,91,48,.13)"; ctx.fillRect(0, 0, W, FIELD_H); }
   ctx.restore();
