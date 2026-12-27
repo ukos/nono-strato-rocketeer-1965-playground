@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>STRATO-ROCKETEER: 1965</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#1F6E78" />
+<style>
+  :root{
+    --teal:#1F6E78; --teal-dark:#16393E; --ivory:#F2EBE0; --charcoal:#2B2A29;
+    --orange:#D95B30; --mustard:#E0A526; --chrome:#B8B8B2;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;background:var(--teal-dark);overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;}
+  body{font-family:"Avenir Next","Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif;color:var(--charcoal);
+       display:flex;align-items:center;justify-content:center;}
+  #stage{position:relative;width:min(100vw,177.78dvh);height:min(56.25vw,100dvh);background:#0e2a2e;overflow:hidden;touch-action:none;}
+  canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+  .noise{position:absolute;inset:0;pointer-events:none;opacity:.03;z-index:5;
+    background-image:repeating-conic-gradient(#000 0 .0001turn,#fff .0001turn .0002turn);background-size:7px 7px;mix-blend-mode:overlay;}
+  .screen{position:absolute;inset:0;z-index:10;display:none;}
+  .screen.on{display:block;}
+  /* portrait / narrow viewports: the 16:9 stage band is too short for menus,
+     so menu screens take the full viewport height (gameplay stays in the band) */
+  @media (max-aspect-ratio:16/9){
+    .screen{position:fixed;inset:0;height:100dvh;}
+    #titleScreen{background:linear-gradient(180deg,#7db3c4 0%,#a8c8cf 55%,#e9e2d2 100%);}
+  }
+
+  /* landscape only: rotate prompt in portrait */
+  #rotateNote{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:linear-gradient(180deg,#7db3c4 0%,#a8c8cf 55%,#e9e2d2 100%);color:var(--charcoal);text-align:center;padding:24px;}
+  #rotateNote .big{font-size:22px;font-weight:800;letter-spacing:.14em;}
+  #rotateNote .small{font-size:13px;letter-spacing:.1em;opacity:.8;}
+  @media (orientation:portrait){ #rotateNote{display:flex;} }
+
+  /* ---------- title ---------- */
+  #titleScreen{background:linear-gradient(180deg,#7db3c4 0%,#a8c8cf 55%,#e9e2d2 100%);}
+  .title-inner{position:absolute;inset:0;padding:calc(var(--sa-top,0px) + 20px) 20px 20px;
+    display:flex;gap:20px;}
+  .title-left{flex:1.35;display:flex;flex-direction:column;justify-content:center;min-width:0;}
+  .title-left img{width:100%;height:auto;display:block;border:3px solid var(--charcoal);box-shadow:5px 5px 0 var(--charcoal);}
+  .title-right{flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0;overflow-y:auto;}
+  .ver{align-self:flex-end;background:var(--charcoal);color:var(--ivory);font-size:11px;letter-spacing:.18em;
+    padding:3px 10px;box-shadow:3px 3px 0 rgba(43,42,41,.35);margin-bottom:12px;}
+  .menu{display:flex;flex-direction:column;gap:12px;}
+  .tbtn{height:56px;border:3px solid var(--charcoal);background:var(--ivory);color:var(--charcoal);
+    font-size:19px;font-weight:700;letter-spacing:.14em;cursor:pointer;box-shadow:4px 4px 0 var(--charcoal);
+    display:flex;align-items:center;justify-content:center;text-align:center;font-family:inherit;}
+  .tbtn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--charcoal);}
+  .tbtn.primary{background:var(--orange);color:var(--ivory);}
+  .tbtn:disabled{opacity:.45;cursor:default;}
+  .title-foot{margin-top:14px;font-size:11px;letter-spacing:.12em;color:var(--charcoal);text-align:center;opacity:.75;}
+  @media (max-aspect-ratio:1/1){
+    .title-inner{flex-direction:column;}
+    .title-left{flex:none;height:auto;}
+    .title-right{flex:1;justify-content:flex-start;}
+    /* portrait: buttons sit directly under the logo; the version chip goes below the menu */
+    .ver{order:2;align-self:flex-end;margin:12px 0 0;}
+    .menu{order:1;}
+    .title-foot{order:3;}
+  }
+
+  /* ---------- generic panels ---------- */
+  .panel-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .panel{background:var(--ivory);border:3px solid var(--charcoal);box-shadow:6px 6px 0 var(--charcoal);
+    padding:22px 26px;max-width:640px;width:100%;max-height:100%;overflow-y:auto;}
+  .panel h2{font-size:22px;letter-spacing:.16em;margin-bottom:6px;}
+  .panel .sub{font-size:12px;letter-spacing:.2em;color:var(--teal);margin-bottom:14px;font-weight:700;}
+  .panel p{font-size:13.5px;line-height:1.65;}
+  .stage-list{display:flex;flex-direction:column;gap:12px;margin-top:6px;}
+  .stage-btn{height:56px;border:3px solid var(--charcoal);background:#fff;color:var(--charcoal);cursor:pointer;
+    box-shadow:4px 4px 0 var(--charcoal);display:flex;align-items:center;gap:14px;padding:0 16px;font-family:inherit;text-align:left;}
+  .stage-btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--charcoal);}
+  .stage-btn .no{font-size:20px;font-weight:800;color:var(--teal);}
+  .stage-btn .nm{font-size:16px;font-weight:700;letter-spacing:.08em;}
+  .stage-btn .rk{margin-left:auto;font-size:13px;font-weight:800;color:#B07E14;}
+  .stage-btn.locked{opacity:.45;cursor:default;}
+  .rows{margin:12px 0;border-top:2px solid var(--charcoal);}
+  .row{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid #c9c2b2;font-size:14px;}
+  .row b{font-variant-numeric:tabular-nums;}
+  .rank-badge{display:inline-block;background:var(--mustard);border:3px solid var(--charcoal);box-shadow:4px 4px 0 var(--charcoal);
+    font-size:34px;font-weight:900;padding:2px 22px;letter-spacing:.1em;margin:6px 0 4px;}
+  .btn-col{display:flex;flex-direction:column;gap:12px;margin-top:16px;}
+
+  /* short landscape (landscape phones): compact panels so everything fits */
+  @media (orientation:landscape) and (max-height:500px){
+    .panel-wrap{padding:10px;}
+    .panel{padding:14px 18px;}
+    .panel h2{font-size:18px;margin-bottom:4px;}
+    .panel .sub{font-size:11px;margin-bottom:8px;}
+    .panel p{font-size:13px;line-height:1.6;}
+    .stage-list{gap:8px;}
+    .stage-btn{height:46px;box-shadow:3px 3px 0 var(--charcoal);}
+    .stage-btn .no{font-size:17px;}
+    .stage-btn .nm{font-size:14px;}
+    .btn-col{gap:8px;margin-top:10px;}
+    .btn-col .tbtn{height:46px;font-size:16px;}
+    .rows{margin:8px 0;}
+    .row{padding:5px 2px;font-size:13px;}
+    .rank-badge{font-size:26px;padding:0 16px;}
+  }
+
+  /* ---------- in-game touch buttons ---------- */
+  #touchUI{position:absolute;inset:0;z-index:8;pointer-events:none;display:none;}
+  #touchUI.on{display:block;}
+  .gbtn{position:absolute;pointer-events:auto;width:76px;height:76px;border-radius:50%;
+    border:3px solid var(--charcoal);background:rgba(242,235,224,.88);color:var(--charcoal);
+    font-family:inherit;font-weight:800;font-size:12px;letter-spacing:.06em;box-shadow:3px 3px 0 rgba(43,42,41,.8);
+    display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;-webkit-user-select:none;}
+  .gbtn:active{background:var(--mustard);}
+  .gbtn.hidden{display:none;}
+  #stickBase{position:absolute;pointer-events:auto;left:18px;bottom:calc(12% + 14px);width:112px;height:112px;
+    border-radius:50%;border:3px solid rgba(43,42,41,.85);background:rgba(242,235,224,.25);touch-action:none;}
+  #stickKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+    border:3px solid var(--charcoal);background:rgba(242,235,224,.92);box-shadow:3px 3px 0 rgba(43,42,41,.55);pointer-events:none;}
+  #btnEject{right:18px;bottom:calc(12% + 14px);}
+  #btnRoll{right:106px;bottom:calc(12% + 14px);}
+  #btnPause{position:absolute;pointer-events:auto;top:calc(var(--sa-top,0px) + 8px);right:10px;width:42px;height:42px;
+    border-radius:8px;border:3px solid var(--charcoal);background:rgba(242,235,224,.88);font-weight:900;font-size:15px;
+    box-shadow:3px 3px 0 rgba(43,42,41,.8);font-family:inherit;}
+  dialog{border:3px solid var(--charcoal);background:var(--ivory);box-shadow:6px 6px 0 var(--charcoal);
+    padding:22px 26px;max-width:86vw;margin:auto;color:var(--charcoal);}
+  dialog::backdrop{background:rgba(22,57,62,.55);}
+  dialog p{font-size:15px;line-height:1.7;margin-bottom:16px;}
+  dialog .drow{display:flex;gap:12px;justify-content:flex-end;}
+  dialog button{height:48px;padding:0 22px;border:3px solid var(--charcoal);background:#fff;font-family:inherit;
+    font-size:15px;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--charcoal);}
+  dialog button.danger{background:var(--orange);color:var(--ivory);}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div class="noise"></div>
+
+  <div id="touchUI">
+    <div id="stickBase"><div id="stickKnob"></div></div>
+    <button class="gbtn" id="btnEject">分離</button>
+    <button class="gbtn hidden" id="btnRoll">ロール</button>
+    <button id="btnPause">II</button>
+  </div>
+
+  <!-- TITLE -->
+  <div class="screen on" id="titleScreen">
+    <div class="title-inner">
+      <div class="title-left"><img src="logo.png" alt="STRATO-ROCKETEER: 1965" /></div>
+      <div class="title-right">
+        <div class="ver">ALL STAGES v0.2.7</div>
+        <div class="menu">
+          <button class="tbtn primary" id="btnNew">はじめから</button>
+          <button class="tbtn" id="btnContinue" style="display:none;">つづきから</button>
+          <button class="tbtn" id="btnSound">♪ ON</button>
+        </div>
+        <div class="title-foot">横画面推奨 ／ ドラッグで移動 ／ 射撃は自動</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE SELECT -->
+  <div class="screen" id="selectScreen">
+    <div class="panel-wrap"><div class="panel">
+      <h2>ステージ選択</h2><div class="sub">STAGE SELECT</div>
+      <div class="stage-list" id="stageList"></div>
+      <div class="btn-col"><button class="tbtn" id="btnSelBack">タイトルへ戻る</button></div>
+    </div></div>
+  </div>
+
+  <!-- BRIEFING -->
+  <div class="screen" id="briefScreen">
+    <div class="panel-wrap"><div class="panel">
+      <h2 id="briefTitle">STAGE 01</h2><div class="sub" id="briefSub">EXPO SKYWAY</div>
+      <p id="briefText"></p>
+      <p id="briefWx" style="border-left:4px solid var(--mustard); padding-left:8px; opacity:.85;"></p>
+      <div class="btn-col">
+        <button class="tbtn primary" id="btnLaunch">出撃</button>
+        <button class="tbtn" id="btnBriefBack">ステージ選択へ戻る</button>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen" id="resultScreen">
+    <div class="panel-wrap"><div class="panel">
+      <h2 id="resultTitle">SECTION CLEAR</h2><div class="sub">FLIGHT RECORD</div>
+      <div style="text-align:center;"><span class="rank-badge" id="rankBadge">S</span></div>
+      <div class="rows" id="resultRows"></div>
+      <p id="resDebrief"></p>
+      <p id="resEnding" style="display:none; border-top:2px solid var(--teal); padding-top:10px;"></p>
+      <div class="btn-col">
+        <button class="tbtn primary" id="btnResultNext">ステージ選択へ</button>
+        <button class="tbtn" id="btnResultRetry">もう一度飛ぶ</button>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="screen" id="overScreen">
+    <div class="panel-wrap"><div class="panel">
+      <h2>SHOT DOWN</h2><div class="sub">帰還できませんでした</div>
+      <p>コンティニューするとステージの頭から再出撃します（ランクは C 固定になります）。</p>
+      <div class="btn-col">
+        <button class="tbtn primary" id="btnContinuePlay">コンティニュー</button>
+        <button class="tbtn" id="btnOverTitle">タイトルへ戻る</button>
+      </div>
+    </div></div>
+  </div>
+
+  <dialog id="dlgConfirm">
+    <p id="dlgText"></p>
+    <div class="drow">
+      <button id="dlgCancel">やめる</button>
+      <button id="dlgOk" class="danger">消去する</button>
+    </div>
+  </dialog>
+</div>
+
+<div id="rotateNote" role="note">
+  <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><g fill="none" stroke="#2B2A29" stroke-width="3"><rect x="24" y="10" width="24" height="44" rx="4"/><path d="M52 22a14 14 0 0 1 4 10" stroke="#D95B30"/><path d="M56 26v6h-6" stroke="#D95B30"/></g></svg>
+  <div class="big">横向きにしてください</div>
+  <div class="small">STRATO-ROCKETEER: 1965 は横向き画面専用です</div>
+</div>
+<script>
+"use strict";
+/* ================================================================
+   STRATO-ROCKETEER: 1965 — v0.2.0 (P3: all 4 stages)
+   仕様 v0.1（設計計画の推奨案で確定、2026-12-21）
+   ================================================================ */
+const W = 960, H = 540, PANEL_H = 64, FIELD_H = H - PANEL_H;
+const mqPortrait = window.matchMedia ? window.matchMedia("(orientation: portrait)") : null;
+function onOrientChange(){ if(mqPortrait && mqPortrait.matches && state === "play") paused = true; }
+if(mqPortrait && mqPortrait.addEventListener) mqPortrait.addEventListener("change", onOrientChange);
+else if(mqPortrait && mqPortrait.addListener) mqPortrait.addListener(onOrientChange);
+const COL = { teal:"#1F6E78", tealDark:"#16393E", ivory:"#F2EBE0", charcoal:"#2B2A29",
+              orange:"#D95B30", mustard:"#E0A526", chrome:"#B8B8B2", sky:"#7DB3C4" };
+const SAVE_KEY = "strato_rocketeer_1965_save_v1";
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=> v<a?a : v>b?b : v;
+const lerp = (a,b,t)=> a+(b-a)*t;
+const dist2 = (x1,y1,x2,y2)=>{ const dx=x2-x1, dy=y2-y1; return dx*dx+dy*dy; };
+
+/* ---------------- save ---------------- */
+let save = { stages:{}, totalGraze:0, sound:true };
+try{ const s = localStorage.getItem(SAVE_KEY); if(s){ const p = JSON.parse(s); if(p && p.stages) save = p; } }catch(e){}
+function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+function hasSave(){ return Object.keys(save.stages).length > 0; }
+
+/* ---------------- audio (Web Audio synth, dedicated) ---------------- */
+const AudioSys = {
+  ctx:null, master:null, musicGain:null, musicTimer:null, step:0, nextTime:0,
+  ensure(){
+    if(!save.sound) return false;
+    if(!this.ctx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return false;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.42;
+      this.musicGain.connect(this.master);
+    }
+    if(this.ctx.state === "suspended") this.ctx.resume();
+    return true;
+  },
+  tone(freq, dur, type, vol, dest, slideTo, delay){
+    if(!this.ctx || !save.sound) return;
+    const t0 = this.ctx.currentTime + (delay||0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type||"square"; o.frequency.setValueAtTime(freq, t0);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo), t0+dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+    o.connect(g); g.connect(dest||this.master);
+    o.start(t0); o.stop(t0+dur+0.02);
+  },
+  noise(dur, vol, freq, delay){
+    if(!this.ctx || !save.sound) return;
+    const t0 = this.ctx.currentTime + (delay||0);
+    const len = Math.max(1, (dur*this.ctx.sampleRate)|0);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = freq||1200;
+    const g = this.ctx.createGain(); g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t0);
+  },
+  startMusic(){
+    if(!this.ensure() || this.musicTimer) return;
+    const bpm = 132, spb = 60/bpm/2;
+    this.step = 0; this.nextTime = this.ctx.currentTime + 0.06;
+    const bassLine = [110,0,130.8,0, 98,0,110,0, 87.3,0,98,0, 110,0,123.5,0,
+                      110,0,130.8,0, 98,0,110,0, 146.8,0,130.8,0, 98,0,0,0];
+    const leadLine = [440,0,523.3,587.3, 659.3,0,587.3,523.3, 440,0,0,392, 440,0,0,0,
+                      440,0,523.3,587.3, 783.99,0,659.3,587.3, 523.3,587.3,659.3,0, 587.3,0,0,0];
+    const tick = ()=>{
+      if(!this.ctx) return;
+      while(this.nextTime < this.ctx.currentTime + 0.14){
+        const i = this.step % 32, dl = this.nextTime - this.ctx.currentTime;
+        const b = bassLine[i]; if(b) this.tone(b, 0.16, "triangle", 0.30, this.musicGain, null, dl);
+        const l = leadLine[i];
+        if(l){ this.tone(l, 0.19, "sawtooth", 0.075, this.musicGain, null, dl);
+               this.tone(l*2, 0.12, "sine", 0.03, this.musicGain, null, dl); }
+        if(i % 2 === 0) this.noise(0.03, 0.05, 6000, dl);
+        if(i % 8 === 4) this.noise(0.09, 0.07, 2500, dl);
+        this.step++; this.nextTime += spb;
+      }
+    };
+    tick();
+    this.musicTimer = setInterval(tick, 40);
+  },
+  stopMusic(){ if(this.musicTimer){ clearInterval(this.musicTimer); this.musicTimer = null; } },
+  se(name){
+    if(!this.ctx || !save.sound) return;
+    switch(name){
+      case "beam":  this.tone(880, 0.07, "square", 0.05, null, 320); break;
+      case "burst": this.tone(1320, 0.05, "square", 0.045, null, 660); break;
+      case "graze": this.tone(2093, 0.06, "sine", 0.10, null, 2637); break;
+      case "expl":  this.noise(0.28, 0.30, 900); this.tone(120, 0.25, "sine", 0.25, null, 40); break;
+      case "bigexpl": this.noise(0.6, 0.4, 700); this.tone(90, 0.55, "sine", 0.35, null, 30); break;
+      case "eject": this.noise(0.12, 0.18, 3000); this.tone(520, 0.12, "square", 0.08, null, 180); break;
+      case "dock":  this.tone(196, 0.08, "square", 0.16); this.tone(392, 0.14, "square", 0.12, null, null, 0.07); break;
+      case "charge": this.tone(220, 0.5, "sawtooth", 0.06, null, 880); break;
+      case "strato": this.tone(160, 0.5, "sawtooth", 0.30, null, 1400); this.noise(0.45, 0.25, 1800); break;
+      case "warn":  this.tone(1046, 0.09, "square", 0.07); this.tone(1046, 0.09, "square", 0.07, null, null, 0.14); break;
+      case "talk":  this.tone(720, 0.045, "square", 0.04); this.tone(920, 0.05, "square", 0.035, null, null, 0.055); break;
+      case "roll":  this.noise(0.22, 0.14, 1600); break;
+      case "hit":   this.noise(0.15, 0.25, 500); this.tone(220, 0.15, "square", 0.15, null, 110); break;
+      case "shieldhit": this.tone(740, 0.08, "square", 0.10, null, 370); break;
+    }
+  }
+};
+/* ---------------- image assets (delivered 2026-12-22, white-bg keyed out at intake) ---------------- */
+const IMG = {};
+function loadImg(key, src){
+  const im = new Image();
+  im.onload = ()=>{ IMG[key] = im; };
+  im.src = src;
+}
+loadImg("mother", "sprite-mothership.png");
+loadImg("suit", "sprite-rocketeer.png");
+loadImg("sayFace", "say-pilot.png");
+loadImg("drone", "sprite-drone.png");
+loadImg("weaver", "sprite-weaver.png");
+loadImg("gunship", "sprite-gunship.png");
+loadImg("bg01", "bg-stage01-skyway.jpg");
+loadImg("bg01L1", "bg01-layer1-sky.jpg");
+loadImg("bg01L2", "bg01-layer2-far.png");
+loadImg("bg01L3", "bg01-layer3-near.png");
+loadImg("bg01L4", "bg01-layer4-clouds.png");
+/* P3 assets (image-requests v0.2): used automatically once delivered; fallbacks apply until then */
+loadImg("bg02", "bg-stage02-monorail.jpg");
+loadImg("bg03", "bg-stage03-dock.jpg");
+loadImg("bg04", "bg-stage04-gloria.jpg");
+loadImg("bg02L1", "bg02-layer1-sky.jpg");
+loadImg("bg02L2", "bg02-layer2-far.png");
+loadImg("bg02L3", "bg02-layer3-near.png");
+loadImg("bg02L4", "bg02-layer4-clouds.png");
+loadImg("bg03L1", "bg03-layer1-sky.jpg");
+loadImg("bg03L2", "bg03-layer2-far.png");
+loadImg("bg03L3", "bg03-layer3-near.png");
+loadImg("bg03L4", "bg03-layer4-clouds.png");
+loadImg("bg04L1", "bg04-layer1-sky.jpg");
+loadImg("bg04L2", "bg04-layer2-far.png");
+loadImg("bg04L3", "bg04-layer3-clouds.png");
+loadImg("monorail", "sprite-monorail.png");
+loadImg("gloria", "sprite-gloria.png");
+
+/* ---------------- stage data (data-separated, spec 2-2) ---------------- */
+const STAGES = [
+  { id:1, name:"万博スカイウェイ", sub:"EXPO SKYWAY", speed:120,
+    brief:"浮島パビリオン群の上空に自動防衛網が展開中だ。連射で熱が溜まったら分離とドッキングで放熱し、シールド回復とSTRATO BURSTを準備せよ。航路を塞ぐ指揮機を撃破せよ。",
+    teleop:"指揮機、空域へ展開",
+    debrief:"万博スカイウェイの防衛網を排除。シルヴァー・ストラト、第一航路を確保した。",
+    sortie:"高高度の青空を突き抜け、防衛網を突破せよ。",
+    wx:"パビリオン上空、風速安定。高高度の視界良好。",
+    kill:"万博スカイウェイの空域解放を達成。次なる航路へ進路を向けよ。" },
+  { id:2, name:"成層圏モノレール", sub:"STRATOS MONORAIL", speed:150,
+    brief:"雲海を貫く軌道に無人迎撃機とアーチゲートが並ぶ。ゲートをくぐってコントレイル・チェインをつなぎ、隙間で分離して切り抜けよ。モノレールを守る防衛車両を撃破せよ。",
+    teleop:"防衛車両、軌道上に出現",
+    debrief:"軌道上の脅威を鎮圧。コントレイルの航跡が成層圏へ伸びていく。",
+    sortie:"成層圏の軌道に備え、分離とドッキングを叩き込め。",
+    wx:"成層圏の気流が荒れている。軌道ラインを維持せよ。",
+    kill:"成層圏モノレールの防衛車両を無力化。軌道上の安全が戻った。" },
+  { id:3, name:"オービタル・ドック", sub:"ORBITAL DOCK", speed:120,
+    brief:"高度限界のドック宙域で後方からの挟み撃ちが確認された。ロケッティアの機動で包囲を解き、ドッキングで放熱とチャージを回せ。突進を見切る大型迎撃機を撃破せよ。",
+    teleop:"大型迎撃機、突進シークエンス",
+    debrief:"挟み撃ちを突破しドック宙域を制圧。最終目標の座標が確定した。",
+    sortie:"包囲の気配あり。熱管理と合体チャージを怠るな。",
+    wx:"ドック宙域、デブリ散乱。射線に注意。",
+    kill:"オービタル・ドックの大型迎撃機を撃破。最後の航路が見えてきた。" },
+  { id:4, name:"飛行要塞『グロリア』", sub:"FLYING FORTRESS GLORIA", speed:110,
+    brief:"最終空域に巨大飛行要塞『グロリア』が出現。外殻は攻撃を弾くため、全砲塔を潰してコアを露出させ、STRATO BURSTで撃ち抜け。航路を開く『グロリア』を撃破せよ。",
+    teleop:"飛行要塞『グロリア』、捕捉",
+    debrief:"全防衛網を完全に排除。ロケッティア、全4ステージ制覇を確認した。",
+    sortie:"最後の航路が開かれようとしている。全力で突入せよ。",
+    wx:"要塞外周、熱源反応多数。集中を維持せよ。",
+    kill:"飛行要塞『グロリア』を撃破。1965年の大空に、新しい夜明けが来た。" }
+];
+/* radio call pools (delivered extra categories, integrated v0.2.2) */
+const CALLS = {
+  eject:["母機、オートパイロット移行。ロケッティア、前線へ。",
+    "ロケッティア、分離維持。連射熱を抑えつつ隙間を抜け。",
+    "ロケッティア、分離維持。熱量を抑えつつ隙間を抜け。",
+    "ロケッティア、分離維持。連射熱を抑えつつ弾幕を抜ける。",
+    "ロケッティア、分離維持。連射熱を抑えつつ隙間を抜ける。"],
+  dock:["ドッキング完了。シールド復帰とチャージを確認。",
+    "ドッキング完了。シールド復帰とSTRATO BURSTの準備OK。",
+    "ドッキング完了。シールド復帰とSTRATO BURST、発射準備OK。",
+    "ドッキング完了。シールド復帰とSTRATO BURST、待機完了。",
+    "ドッキング完了。シールド復帰とSTRATO BURSTの準備完了。",
+    "ドッキング完了。シールド復帰とSTRATO BURSTの準備が整った。"],
+  arch:["アーチゲート通過を確認。コントレイル・チェインが上昇中。",
+    "アーチゲート通過を確認。コントレイル・チェインが伸びている。",
+    "アーチゲート通過を確認。コントレイル・チェインが加速中。"],
+  turret:["外殻砲塔が沈黙。コアへの射線が通った。",
+    "外殻砲塔が全基停止。コアへの射線を確保せよ。"],
+  overheat:"オーバーヒート警告。分離して冷却を優先せよ。",
+  graze:"グレイズ検知。コントレイル・チェインが上昇中。"
+};
+function callout(kind){
+  const pool = CALLS[kind];
+  if(!pool || !G) return;
+  if(typeof pool === "string"){ say(pool); return; }
+  const i = (G.callIdx[kind] || 0) % pool.length;
+  G.callIdx[kind] = (G.callIdx[kind] || 0) + 1;
+  say(pool[i]);
+}
+const ENDING_TEXT = "『グロリア』の沈黙とともに、1965年の青空へ伸びる大航路が完全に開かれた。コントレイル・チェインの白い軌跡は雲海を照らし、パビリオンとモノレールを再びひとつにつなぐ。STRATO-ROCKETEER: 1965の任務はここに完結し、人々は自由な翼で次の時代へと飛び立つ。";
+
+/* ---------------- game state ---------------- */
+const cv = $("game"), ctx = cv.getContext("2d");
+let scene = "title";           /* title | select | brief | play | result | over */
+let paused = false;
+let G = null;                  /* run state */
+const keys = {};
+let touchMove = null;          /* {id, sx, sy, dx, dy} */
+let touchAim  = null;          /* {id, sx, sy, dx, dy} */
+let mouseAim  = null;          /* {x, y} canvas coords */
+
+function newRun(stageId, continued){
+  return {
+    stageId, t:0, scroll:0, shake:0, flash:0,
+    form:"jet",                 /* jet (docked) | suit (separated) */
+    px:150, py:FIELD_H/2,       /* active craft position */
+    mx:150, my:FIELD_H/2,       /* mothership position (autopilot while separated) */
+    rendezvous:false,
+    heat:0, overheated:0, ventCd:0, fireT:0, motherFireT:0,
+    shield:100, lives:3, invuln:0, rollT:0, rollCd:0,
+    chargeT:0, burstReady:false, burstT:0, dockGrace:0,
+    score:0, chain:0, chainT:0, mult:1, maxMult:1,
+    graze:0, hits:0, ejects:0, docks:0,
+    continued: !!continued, motherAlive:true, motherShield:100,
+    bullets:[], ebullets:[], enemies:[], parts:[], texts:[], pillars:[], trains:[],
+    speed: (STAGES[stageId-1] || STAGES[0]).speed,
+    trail:[], spawnIdx:0, bossSpawned:false, bossDead:false, clearT:0,
+    hint:"", hintT:0, warned:false, finished:false,
+    callIdx:{eject:0, dock:0, arch:0, turret:0}, multShown:1, say:null, sayQ:[]
+  };
+}
+function multOf(chain){ return clamp(1 + Math.floor(chain/8), 1, 8); }
+
+/* spawn timelines, one per stage (P3: all 4 stages) */
+function buildTimeline(stageId){
+  const tl = [];
+  const droneRow = (t, y, n, gap)=>{ for(let i=0;i<n;i++) tl.push({t:t+i*(gap||0.55), type:"drone", y}); };
+  const weaver = (t, y)=> tl.push({t, type:"weaver", y});
+  const rear = (t, y)=> tl.push({t, type:"rear", y});
+  const pillar = (t, gapY, gapH)=> tl.push({t, type:"pillar", gapY, gapH});
+  const arch = (t, gapY, gapH)=> tl.push({t, type:"pillar", gapY, gapH, arch:true});
+  const train = (t, y)=> tl.push({t, type:"train", y});
+  if(stageId === 1){
+    droneRow(1.5, 150, 4); droneRow(4.5, 320, 4);
+    droneRow(8.0, 230, 5);
+    weaver(11.5, 130); weaver(13.0, 350);
+    droneRow(15.5, 110, 4); droneRow(18.0, 360, 4);
+    weaver(21.0, 240); droneRow(22.5, 180, 5);
+    pillar(27, 150, 150); pillar(30.5, 270, 140); pillar(34, 110, 140); pillar(37.5, 230, 150);
+    droneRow(29.0, 210, 3); droneRow(33.0, 300, 3); droneRow(36.5, 160, 3);
+    weaver(39.5, 150); weaver(41.0, 330);
+    droneRow(43.0, 240, 6, 0.45);
+    weaver(46.0, 120); weaver(46.8, 360); droneRow(48.5, 240, 5, 0.45);
+    weaver(52.0, 200); weaver(53.5, 290); droneRow(55.0, 150, 4);
+    tl.push({t:58, type:"gunship"});
+  } else if(stageId === 2){
+    /* stratos monorail: arch gates + parallel trains, boss = rail guard car */
+    droneRow(1.5, 140, 4); droneRow(4.5, 330, 4); weaver(7.5, 220); droneRow(10, 240, 5);
+    arch(14, 170, 175); droneRow(17, 150, 4); train(20, 92); weaver(22, 300); weaver(23.5, 140);
+    arch(27, 240, 175); droneRow(30, 320, 5, 0.45); droneRow(34, 120, 4);
+    arch(39, 130, 170); weaver(42, 240); droneRow(44, 220, 6, 0.42); train(50, 392);
+    weaver(53, 120); weaver(54.5, 350); droneRow(57, 260, 5); arch(61, 210, 175);
+    droneRow(65, 160, 5); weaver(68, 300); droneRow(70, 240, 4);
+    tl.push({t:76, type:"railguard"});
+  } else if(stageId === 3){
+    /* orbital dock: pincer attacks from behind, boss = large interceptor */
+    droneRow(1.5, 180, 4); rear(4, 240); weaver(6, 120); rear(8.5, 320);
+    droneRow(11, 300, 5); rear(13, 150); weaver(15, 200); weaver(16.5, 300);
+    pillar(20, 200, 150); rear(22, 260); droneRow(25, 140, 5); rear(27.5, 200);
+    weaver(30, 330); droneRow(33, 240, 6, 0.45); rear(35, 120); pillar(38, 140, 150);
+    rear(41, 300); droneRow(44, 200, 5); weaver(47, 150); weaver(48.5, 330); rear(50, 220);
+    droneRow(53, 280, 5); rear(56, 180); weaver(59, 240); droneRow(62, 160, 4);
+    tl.push({t:70, type:"interceptor"});
+  } else {
+    /* gloria: approach waves, then the fortress itself */
+    droneRow(1.5, 200, 4); weaver(4.5, 140); droneRow(7, 320, 4); weaver(10, 240);
+    droneRow(13, 150, 5); pillar(17, 190, 150); weaver(20, 300); droneRow(23, 240, 5);
+    weaver(26, 130); weaver(27.5, 340); droneRow(30, 210, 6, 0.45); pillar(34, 120, 150);
+    droneRow(38, 300, 4); weaver(41, 200); rear(44, 260); droneRow(47, 170, 5);
+    weaver(50, 320); droneRow(53, 230, 4);
+    tl.push({t:60, type:"gloria"});
+  }
+  tl.sort((a,b)=> a.t-b.t);
+  return tl;
+}
+let timeline = buildTimeline(1);
+
+function spawnEnemy(s){
+  if(s.type === "drone")
+    G.enemies.push({type:"drone", x:W+30, y:s.y, hp:2, t:0, r:13, score:100, fireT:0});
+  else if(s.type === "rear"){
+    G.enemies.push({type:"rear", x:-30, y:s.y, baseY:s.y, hp:2, t:0, r:13, score:150, fireT:0});
+    showText(64, s.y - 26, "！ 後方接近", COL.orange, 15);
+    AudioSys.se("warn");
+    if(!G.rearWarned){ G.rearWarned = true; hint("後方からも来ます。背後の敵に注意"); }
+  }
+  else if(s.type === "weaver")
+    G.enemies.push({type:"weaver", x:W+30, y:s.y, baseY:s.y, hp:3, t:0, r:14, score:200, fireT:1.4+Math.random()});
+  else if(s.type === "gunship"){
+    G.enemies.push({type:"gunship", x:W+90, y:FIELD_H/2, hp:44, maxHp:44, t:0, r:40, score:5000, fireT:1.2, fireT2:2.6, phase:0});
+    G.bossSpawned = true;
+    say((STAGES[G.stageId-1] || {}).teleop || "指揮機接近");
+  }
+  else if(s.type === "railguard"){
+    G.enemies.push({type:"railguard", x:W+90, y:FIELD_H/2, hp:56, maxHp:56, t:0, r:40, score:6000, fireT:1.1, fireT2:2.6, phase:0});
+    G.bossSpawned = true;
+    say((STAGES[G.stageId-1] || {}).teleop || "防衛車両接近");
+  }
+  else if(s.type === "interceptor"){
+    G.enemies.push({type:"interceptor", x:W+90, y:FIELD_H/2, baseY:FIELD_H/2, hp:58, maxHp:58, t:0, r:26, score:7000,
+      fireT:1.4, fireT2:3.2, mode:"hover", modeT:2.6, vx:0});
+    G.bossSpawned = true;
+    say((STAGES[G.stageId-1] || {}).teleop || "大型迎撃機 接近");
+  }
+  else if(s.type === "gloria"){
+    G.enemies.push({type:"gloria", x:W+150, y:FIELD_H/2, hp:9999, t:0, r:40, score:0, phase:1,
+      parts:[
+        {dx:-96, dy:-38, r:16, hp:14, maxHp:14, dead:false, fireT:1.2},
+        {dx:-12, dy:-46, r:16, hp:14, maxHp:14, dead:false, fireT:1.9},
+        {dx:92,  dy:-38, r:16, hp:14, maxHp:14, dead:false, fireT:2.6}
+      ],
+      core:{dx:0, dy:12, r:22, hp:64, maxHp:64, dead:false, fireT:2.2, fireT2:1.1}});
+    G.bossSpawned = true;
+    say((STAGES[G.stageId-1] || {}).teleop || "飛行要塞『グロリア』");
+    hint("外殻の砲塔をすべて潰すと、コアが露出します");
+  }
+  else if(s.type === "train")
+    G.trains.push({x:W+340, y:s.y, len:300});
+  else if(s.type === "pillar")
+    G.pillars.push({x:W+40, gapY:s.gapY, gapH:s.gapH, w:s.arch ? 60 : 46, arch:!!s.arch, passed:false});
+}
+function showText(x, y, str, color, size){
+  G.texts.push({x, y, str, color:color||COL.ivory, size:size||15, t:0, life:1.6});
+}
+function hint(str){ G.hint = str; G.hintT = 3.2; }
+/* ---- pilot speech card (right side, typewriter) ---- */
+function say(str){
+  if(!G || !str) return;
+  if(G.say){ if(G.sayQ.length < 3 && G.say.str !== str) G.sayQ.push(str); return; }
+  G.say = {str, age:0, shown:0};
+  AudioSys.se("talk");
+}
+function wrapText(str, maxW, font){
+  ctx.font = font;
+  const lines = []; let cur = "";
+  for(const ch of str){
+    if(cur && ctx.measureText(cur + ch).width > maxW){ lines.push(cur); cur = ch; }
+    else cur += ch;
+  }
+  if(cur) lines.push(cur);
+  return lines;
+}
+function drawSay(){
+  if(!G || !G.say) return;
+  const a = G.say;
+  const font = "600 13.5px sans-serif";
+  const lines = wrapText(a.str, 236, font);
+  const cardW = 330, cardH = Math.max(64, 30 + lines.length * 19 + 12);
+  const total = a.str.length * 0.028 + 1.7;
+  const pin = clamp(a.age / 0.22, 0, 1);
+  const off = (1 - pin) * (1 - pin) * (cardW + 24);
+  let alpha = 1;
+  if(a.age > total - 0.3) alpha = clamp((total - a.age) / 0.3, 0, 1);
+  const x = W - 16 - cardW + off, y = 84;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = COL.charcoal; ctx.fillRect(x + 5, y + 5, cardW, cardH);
+  ctx.fillStyle = COL.ivory; ctx.fillRect(x, y, cardW, cardH);
+  ctx.lineWidth = 3; ctx.strokeStyle = COL.charcoal; ctx.strokeRect(x, y, cardW, cardH);
+  /* portrait (adopted character art) */
+  const pcx = x + 34, pcy = y + cardH/2 + 3, pr = 22;
+  ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI*2); ctx.fillStyle = COL.teal; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI*2); ctx.clip();
+  if(IMG.sayFace) ctx.drawImage(IMG.sayFace, pcx - pr, pcy - pr, pr*2, pr*2);
+  else if(IMG.suit){ const iw = IMG.suit.naturalWidth, ih = IMG.suit.naturalHeight, sw2 = iw*0.52, sh2 = ih*0.52; ctx.drawImage(IMG.suit, (iw-sw2)/2, ih*0.02, sw2, sh2, pcx - pr, pcy - pr, pr*2, pr*2); }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI*2); ctx.lineWidth = 2.5; ctx.strokeStyle = COL.charcoal; ctx.stroke();
+  /* name plate */
+  ctx.fillStyle = COL.teal; ctx.fillRect(x + 64, y - 11, 88, 20);
+  ctx.lineWidth = 2; ctx.strokeStyle = COL.charcoal; ctx.strokeRect(x + 64, y - 11, 88, 20);
+  ctx.fillStyle = COL.ivory; ctx.font = "800 11.5px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("\u30d1\u30a4\u30ed\u30c3\u30c8", x + 108, y + 3.5);
+  /* dialogue (typewriter) */
+  ctx.fillStyle = COL.charcoal; ctx.font = font; ctx.textAlign = "left";
+  let remain = a.shown;
+  for(let i = 0; i < lines.length && remain > 0; i++){
+    ctx.fillText(lines[i].slice(0, remain), x + 66, y + 33 + i * 19);
+    remain -= lines[i].length;
+  }
+  if(a.shown >= a.str.length && ((a.age * 2) | 0) % 2 === 0){
+    ctx.fillStyle = COL.mustard;
+    ctx.beginPath(); ctx.moveTo(x + cardW - 19, y + cardH - 14); ctx.lineTo(x + cardW - 9, y + cardH - 14); ctx.lineTo(x + cardW - 14, y + cardH - 7); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------------- core actions ---------------- */
+function vent(amount){
+  if(G.ventCd > 0) return false;
+  G.heat = Math.max(0, G.heat - amount);
+  G.ventCd = 4.0;
+  return true;
+}
+function doEject(){
+  if(!G || G.form !== "jet" || G.invuln > 0.4) return;
+  G.form = "suit"; G.ejects++;
+  G.my = G.py; G.mx = G.px - 6;
+  G.dockGrace = 0.9;   /* 分離直後に母機と重なっている間は自動ドッキングしない */
+  vent(60);
+  AudioSys.se("eject");
+  showText(G.px, G.py - 34, "SEPARATED", COL.mustard, 14);
+  $("btnEject").textContent = "合流";
+  $("btnRoll").classList.remove("hidden");
+  if(G.ejects === 1) hint("分離で放熱しました。母機は自動で援護します");
+  else callout("eject");
+}
+function doDock(){
+  G.form = "jet"; G.docks++;
+  G.px = G.mx; G.py = G.my;
+  vent(60);
+  G.shield = clamp(G.shield + 30, 0, 100);
+  G.chargeT = 1.1; G.burstReady = false;
+  AudioSys.se("dock"); AudioSys.se("charge");
+  showText(G.px, G.py - 40, "DOCKING", COL.teal, 14);
+  $("btnEject").textContent = "分離";
+  $("btnRoll").classList.add("hidden");
+  if(G.docks === 1) hint("ドッキングでシールド回復。チャージ完了で STRATO BURST");
+  else callout("dock");
+}
+function doRoll(){
+  if(!G || G.form !== "suit" || G.rollCd > 0 || G.rollT > 0) return;
+  G.rollT = 0.45; G.rollCd = 2.5;
+  AudioSys.se("roll");
+}
+function fireStratoBurst(){
+  G.burstReady = false; G.burstT = 0.55;
+  AudioSys.se("strato");
+  showText(G.px + 130, G.py - 46, "STRATO BURST", COL.orange, 24);
+  for(const e of G.enemies){
+    if(e.x <= G.px || Math.abs(e.y - G.py) >= 64) continue;
+    if(e.type === "gloria"){
+      for(const p of e.parts)
+        if(!p.dead && e.x + p.dx > G.px && Math.abs(e.y + p.dy - G.py) < 64) damageGloriaPart(e, p, 14, "jet");
+      if(e.phase === 2 && !e.core.dead && e.x + e.core.dx > G.px && Math.abs(e.y + e.core.dy - G.py) < 64)
+        damageGloriaPart(e, e.core, 14, "jet");
+    } else damageEnemy(e, 14, "jet");
+  }
+  G.ebullets = G.ebullets.filter(b => !(b.x > G.px && Math.abs(b.y - G.py) < 60));
+  G.shake = Math.max(G.shake, 7);
+}
+function damageGloriaPart(e, part, dmg, byForm){
+  part.hp -= dmg; e.flash = 0.06;
+  if(part.hp <= 0 && !part.dead){
+    part.dead = true;
+    addScore(byForm === "suit" ? 1200 : 800, e.x + part.dx, e.y + part.dy);
+    addChain(1);
+    boom(e.x + part.dx, e.y + part.dy, 16);
+    AudioSys.se("expl");
+    if(part === e.core){
+      e.dead = true; G.bossDead = true; G.clearT = 2.0; G.shake = 14; G.flash = 0.6;
+      boom(e.x, e.y, 42); AudioSys.se("bigexpl");
+      showText(W/2, 120, "コア破壊", COL.mustard, 26);
+      const kt = (STAGES[G.stageId-1] || {}).kill;
+      if(kt) say(kt);
+    } else {
+      callout("turret");
+      if(e.parts.every(p => p.dead)){
+        e.phase = 2;
+        showText(W/2, 110, "装甲開放 ― コア露出", COL.orange, 22);
+        AudioSys.se("warn");
+        hint("コアが露出しました。集中攻撃を");
+      }
+    }
+  }
+}
+function gloriaBulletHit(b, e){
+  for(const p of e.parts){
+    if(!p.dead && dist2(b.x, b.y, e.x + p.dx, e.y + p.dy) < (p.r + b.r) * (p.r + b.r)) return p;
+  }
+  if(e.phase === 2 && !e.core.dead &&
+     dist2(b.x, b.y, e.x + e.core.dx, e.y + e.core.dy) < (e.core.r + b.r) * (e.core.r + b.r)) return e.core;
+  if(Math.abs(b.x - e.x) < 215 && Math.abs(b.y - e.y) < 86) return "hull";
+  return null;
+}
+function damageEnemy(e, dmg, byForm){
+  if(e.type === "gloria") return;   /* gloria is damaged per-part via damageGloriaPart */
+  e.hp -= dmg; e.flash = 0.08;
+  if(e.hp <= 0 && !e.dead){
+    e.dead = true;
+    const isBoss = e.type === "gunship" || e.type === "railguard" || e.type === "interceptor";
+    const base = isBoss ? e.score : (byForm === "suit" ? Math.round(e.score*1.5) : e.score);
+    addScore(base, e.x, e.y);
+    addChain(1);
+    boom(e.x, e.y, isBoss ? 26 : 10);
+    AudioSys.se(isBoss ? "bigexpl" : "expl");
+    if(isBoss){
+      G.bossDead = true; G.clearT = 1.6; G.shake = 12; G.flash = 0.5;
+      const kt = (STAGES[G.stageId-1] || {}).kill;
+      if(kt) say(kt);
+    }
+  }
+}
+function addScore(base, x, y){
+  const v = base * G.mult;
+  G.score += v;
+  if(x !== undefined) showText(x, y - 18, "+" + v, COL.mustard, 13);
+}
+function addChain(n){
+  G.chain += n; G.chainT = 3.0;
+  G.mult = multOf(G.chain);
+  if(G.mult > G.maxMult) G.maxMult = G.mult;
+  if(G.mult > G.multShown){ G.multShown = G.mult; if(!G.say) callout("graze"); }
+}
+function boom(x, y, n){
+  for(let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, sp = 40 + Math.random()*170;
+    G.parts.push({x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, t:0,
+      life:0.35 + Math.random()*0.4, size:2 + Math.random()*4,
+      color:[COL.orange, COL.mustard, COL.chrome][i % 3]});
+  }
+}
+function playerHit(kind){
+  /* kind: "bullet" | "body" | "terrain" — active form takes the hit */
+  if(G.invuln > 0 || G.rollT > 0 || G.finished) return;
+  if(G.form === "suit"){
+    miss();
+    return;
+  }
+  /* jet: shield absorbs */
+  const dmg = kind === "bullet" ? 12 : 26;
+  G.shield -= dmg; G.hits++;
+  AudioSys.se(kind === "bullet" ? "shieldhit" : "hit");
+  G.shake = Math.max(G.shake, 5);
+  if(G.shield <= 0){ G.shield = 0; miss(); }
+  else G.invuln = 0.7;
+}
+function motherHit(dmg){
+  if(!G.motherAlive || G.form === "jet") return;
+  G.motherShield -= dmg;
+  if(G.motherShield <= 0){
+    G.motherAlive = false;
+    boom(G.mx, G.my, 24); AudioSys.se("bigexpl");
+    showText(G.mx, G.my - 30, "母機大破", COL.orange, 18);
+    hint("母機を失いました。スーツのみで区間を抜けてください");
+  }
+}
+function miss(){
+  G.lives--; G.hits++;
+  boom(G.px, G.py, 22); AudioSys.se("bigexpl");
+  G.chain = 0; G.mult = 1; G.chainT = 0;
+  G.heat = Math.max(0, G.heat - 30);
+  if(G.lives < 0){ finishRun(false); return; }
+  if(G.form === "suit" && G.motherAlive){
+    /* suit lost: respawn docked at the mothership */
+    G.form = "jet"; G.px = G.mx; G.py = G.my; G.shield = 60;
+    $("btnEject").textContent = "分離";
+    $("btnRoll").classList.add("hidden");
+  } else if(G.form === "suit" && !G.motherAlive){
+    finishRun(false); return;
+  } else {
+    G.shield = 70;
+  }
+  G.px = clamp(G.px, 60, W-200); G.py = clamp(G.py, 40, FIELD_H-40);
+  G.invuln = 2.2;
+  G.ebullets.length = 0;
+}
+/* ---------------- update ---------------- */
+function startRun(stageId, continued){
+  G = newRun(stageId, continued);
+  timeline = buildTimeline(stageId);
+  scene = "play"; paused = false;
+  $("btnEject").textContent = "分離";
+  $("btnRoll").classList.add("hidden");
+  showAll(null); $("touchUI").classList.add("on");
+  hint("ドラッグで移動。射撃は自動です");
+  const so = (STAGES[stageId-1] || {}).sortie;
+  if(so) say(so);
+}
+function finishRun(cleared){
+  if(!G || G.finished) return;
+  G.finished = true;
+  $("touchUI").classList.remove("on");
+  if(cleared){
+    let rank = "B";
+    if(G.continued) rank = "C";
+    else if(G.hits === 0 && G.maxMult >= 6 && G.graze >= 15) rank = "S";
+    else if(G.hits <= 1 && G.maxMult >= 4) rank = "A";
+    const prev = save.stages[G.stageId];
+    const rankVal = {S:4, A:3, B:2, C:1};
+    if(!prev || G.score > prev.score || rankVal[rank] > rankVal[prev.rank || "C"]){
+      save.stages[G.stageId] = { score: Math.max(G.score, prev ? prev.score : 0), rank };
+    }
+    save.totalGraze += G.graze;
+    persist();
+    $("resultTitle").textContent = "STAGE 0" + G.stageId + " CLEAR";
+    $("rankBadge").textContent = rank;
+    $("resultRows").innerHTML =
+      row("スコア", G.score) + row("最大チェイン倍率", "×" + G.maxMult) +
+      row("グレイズ", G.graze + " 回") + row("被弾", G.hits + " 回") +
+      row("分離 / ドッキング", G.ejects + " / " + G.docks + " 回") +
+      row("残機", Math.max(0, G.lives));
+    $("resDebrief").textContent = (STAGES[G.stageId-1] || {}).debrief || "";
+    const endEl = $("resEnding");
+    if(G.stageId === 4){ endEl.textContent = ENDING_TEXT; endEl.style.display = ""; }
+    else { endEl.textContent = ""; endEl.style.display = "none"; }
+    scene = "result"; showAll("resultScreen");
+  } else {
+    scene = "over"; showAll("overScreen");
+  }
+}
+function row(k, v){ return '<div class="row"><span>' + k + '</span><b>' + v + '</b></div>'; }
+
+function update(dt){
+  if(!G || paused || G.finished) return;
+  G.t += dt; G.scroll += dt * G.speed;
+  if(G.shake > 0) G.shake = Math.max(0, G.shake - dt*22);
+  if(G.flash > 0) G.flash -= dt;
+  if(G.invuln > 0) G.invuln -= dt;
+  if(G.ventCd > 0) G.ventCd -= dt;
+  if(G.rollT > 0) G.rollT -= dt;
+  if(G.dockGrace > 0) G.dockGrace -= dt;
+  if(G.rollCd > 0) G.rollCd -= dt;
+  if(G.burstT > 0) G.burstT -= dt;
+  if(G.hintT > 0) G.hintT -= dt;
+  if(G.say){
+    const sa = G.say; sa.age += dt;
+    sa.shown = Math.min(sa.str.length, Math.floor(sa.age / 0.028));
+    if(sa.age > sa.str.length * 0.028 + 1.7){
+      G.say = G.sayQ.length ? {str:G.sayQ.shift(), age:0, shown:0} : null;
+      if(G.say) AudioSys.se("talk");
+    }
+  }
+  if(G.clearT > 0){ G.clearT -= dt; if(G.clearT <= 0){ finishRun(true); return; } }
+
+  /* spawns */
+  while(G.spawnIdx < timeline.length && timeline[G.spawnIdx].t <= G.t){
+    spawnEnemy(timeline[G.spawnIdx]); G.spawnIdx++;
+  }
+
+  /* ---- movement ---- */
+  const suit = G.form === "suit";
+  const spd = (suit ? 295 : 215) * (G.overheated > 0 ? 0.6 : 1);
+  let mvx = 0, mvy = 0;
+  if(keys.ArrowLeft || keys.KeyA) mvx -= 1;
+  if(keys.ArrowRight || keys.KeyD) mvx += 1;
+  if(keys.ArrowUp || keys.KeyW) mvy -= 1;
+  if(keys.ArrowDown || keys.KeyS) mvy += 1;
+  if(touchMove){ mvx += clamp(touchMove.dx / 46, -1.4, 1.4); mvy += clamp(touchMove.dy / 46, -1.4, 1.4); }
+  if(stickVec.x || stickVec.y){ mvx += stickVec.x * 1.4; mvy += stickVec.y * 1.4; }
+  const ml = Math.hypot(mvx, mvy); if(ml > 1){ mvx /= ml; mvy /= ml; }
+  G.px = clamp(G.px + mvx * spd * dt, 26, W - 30);
+  G.py = clamp(G.py + mvy * spd * dt, 24, FIELD_H - 24);
+  if(!suit){ G.mx = G.px; G.my = G.py; }
+
+
+  /* ---- firing ---- */
+  const canFire = G.overheated <= 0 && G.rollT <= 0;
+  if(G.overheated > 0) G.overheated -= dt;
+  G.fireT -= dt;
+  let firing = false;
+  if(canFire && G.fireT <= 0){
+    firing = true;
+    if(suit){
+      G.fireT = 0.11; G.heat += 2.2;
+      let ax = 1, ay = 0;
+      if(touchAim){ const l = Math.hypot(touchAim.dx, touchAim.dy); if(l > 8){ ax = touchAim.dx/l; ay = touchAim.dy/l; } }
+      else if(mouseAim){ const dx = mouseAim.x - G.px, dy = mouseAim.y - G.py, l = Math.hypot(dx,dy); if(l > 4){ ax = dx/l; ay = dy/l; } }
+      else if(ml > 0.1){ ax = mvx; ay = mvy; }
+      G.bullets.push({x:G.px + ax*12, y:G.py + ay*12, vx:ax*560, vy:ay*560, dmg:1, from:"suit", r:3});
+      AudioSys.se("burst");
+    } else {
+      G.fireT = 0.16; G.heat += 4.5;
+      G.bullets.push({x:G.px + 34, y:G.py - 8, vx:520, vy:0, dmg:1, from:"jet", r:3, pierce:true});
+      G.bullets.push({x:G.px + 34, y:G.py + 8, vx:520, vy:0, dmg:1, from:"jet", r:3, pierce:true});
+      AudioSys.se("beam");
+    }
+  }
+  if(!firing) G.heat = Math.max(0, G.heat - 10 * dt);
+  if(G.heat >= 100 && G.overheated <= 0){
+    G.heat = 100; G.overheated = 2.0;
+    showText(G.px, G.py - 40, "OVERHEAT", COL.orange, 17);
+    AudioSys.se("warn");
+    callout("overheat");
+  }
+  if(G.heat > 78 && !G.warned && G.overheated <= 0){ G.warned = true; AudioSys.se("warn"); hint("熱が高い。分離かドッキングで放熱を"); }
+  if(G.heat < 55) G.warned = false;
+
+  /* charge / STRATO BURST */
+  if(!suit && G.chargeT > 0){
+    G.chargeT -= dt;
+    if(G.chargeT <= 0){ G.burstReady = true; showText(G.px, G.py - 44, "STRATO BURST READY", COL.mustard, 15); }
+  }
+  if(G.burstReady && firing) fireStratoBurst();
+
+  /* ---- mothership autopilot while separated ---- */
+  if(suit && G.motherAlive){
+    const tx = G.rendezvous ? G.px - 10 : G.px - 84;
+    const ty = G.rendezvous ? G.py : G.py + 44;
+    const k = G.rendezvous ? 2.6 : 1.6;
+    G.mx = lerp(G.mx, tx, clamp(k*dt, 0, 1));
+    G.my = lerp(G.my, ty, clamp(k*dt, 0, 1));
+    G.motherFireT -= dt;
+    if(G.motherFireT <= 0 && G.overheated <= 0){
+      G.motherFireT = 0.45;
+      G.bullets.push({x:G.mx + 34, y:G.my, vx:480, vy:0, dmg:1, from:"mother", r:3});
+    }
+    /* proximity auto-dock */
+    if(G.dockGrace <= 0 && dist2(G.px, G.py, G.mx, G.my) < 32*32){ G.rendezvous = false; doDock(); }
+  }
+
+  /* ---- bullets ---- */
+  for(const b of G.bullets){ b.x += b.vx*dt; b.y += b.vy*dt; }
+  G.bullets = G.bullets.filter(b => b.x > -20 && b.x < W+30 && b.y > -20 && b.y < FIELD_H+20);
+  for(const b of G.ebullets){ b.x += b.vx*dt; b.y += b.vy*dt; }
+  G.ebullets = G.ebullets.filter(b => b.x > -20 && b.x < W+30 && b.y > -20 && b.y < FIELD_H+20);
+
+  /* bullet vs enemy */
+  for(const b of G.bullets){
+    if(b.dead) continue;
+    for(const e of G.enemies){
+      if(e.dead) continue;
+      if(e.type === "gloria"){
+        const hit = gloriaBulletHit(b, e);
+        if(hit){
+          if(hit !== "hull") damageGloriaPart(e, hit, b.dmg, b.from === "mother" ? "jet" : b.from);
+          if(!b.pierce){ b.dead = true; }
+          break;
+        }
+        continue;
+      }
+      if(dist2(b.x, b.y, e.x, e.y) < (e.r + b.r) * (e.r + b.r)){
+        damageEnemy(e, b.dmg, b.from === "mother" ? "jet" : b.from);
+        if(!b.pierce){ b.dead = true; }
+        break;
+      }
+    }
+  }
+  G.bullets = G.bullets.filter(b => !b.dead);
+  G.enemies = G.enemies.filter(e => !e.dead && e.x > -90 && e.x < W + 170);
+
+  /* ---- enemies ---- */
+  for(const e of G.enemies){
+    e.t += dt; if(e.flash > 0) e.flash -= dt;
+    if(e.type === "drone"){ e.x -= 128*dt; e.y += Math.sin(e.t*3.1) * 34 * dt; }
+    else if(e.type === "weaver"){
+      e.x -= 96*dt; e.y = e.baseY + Math.sin(e.t*1.9) * 62;
+      e.fireT -= dt;
+      if(e.fireT <= 0 && e.x < W - 40 && e.x > 60){
+        e.fireT = 2.3;
+        const dx = G.px - e.x, dy = G.py - e.y, l = Math.hypot(dx,dy) || 1;
+        G.ebullets.push({x:e.x - 12, y:e.y, vx:dx/l*196, vy:dy/l*196, r:4, grazed:false});
+      }
+    }
+    else if(e.type === "gunship"){
+      if(e.x > W - 170) e.x -= 62*dt;
+      e.y = FIELD_H/2 + Math.sin(e.t*0.7) * 96;
+      e.fireT -= dt; e.fireT2 -= dt;
+      if(e.fireT <= 0){
+        e.fireT = 1.5;
+        const dx = G.px - e.x, dy = G.py - e.y, l = Math.hypot(dx,dy) || 1;
+        G.ebullets.push({x:e.x - 30, y:e.y, vx:dx/l*215, vy:dy/l*215, r:4, grazed:false});
+      }
+      if(e.fireT2 <= 0){
+        e.fireT2 = 2.9;
+        for(const a of [-0.32, 0, 0.32])
+          G.ebullets.push({x:e.x - 30, y:e.y + 14, vx:-205*Math.cos(a), vy:205*Math.sin(a), r:4, grazed:false});
+      }
+    }
+    else if(e.type === "rear"){ e.x += 215*dt; e.y = e.baseY + Math.sin(e.t*2.6) * 36; }
+    else if(e.type === "railguard"){
+      if(e.x > W - 170) e.x -= 62*dt;
+      e.y = FIELD_H/2 + Math.sin(e.t*1.05) * 118;
+      e.fireT -= dt; e.fireT2 -= dt;
+      if(e.fireT <= 0){
+        e.fireT = 1.3;
+        const dx = G.px - e.x, dy = G.py - e.y, l = Math.hypot(dx,dy) || 1;
+        G.ebullets.push({x:e.x - 30, y:e.y, vx:dx/l*222, vy:dy/l*222, r:4, grazed:false});
+      }
+      if(e.fireT2 <= 0){
+        e.fireT2 = 3.4;
+        if(G.enemies.length < 9)
+          G.enemies.push({type:"drone", x:e.x - 46, y:e.y + 34, hp:2, t:0, r:13, score:100, fireT:0});
+      }
+    }
+    else if(e.type === "interceptor"){
+      e.modeT -= dt;
+      if(e.mode === "hover"){
+        if(e.x > W - 190) e.x -= 70*dt;
+        e.baseY = lerp(e.baseY, clamp(G.py, 70, FIELD_H - 70), clamp(0.7*dt, 0, 1));
+        e.y = e.baseY + Math.sin(e.t*2.2) * 14;
+        e.fireT -= dt; e.fireT2 -= dt;
+        if(e.fireT <= 0){
+          e.fireT = 1.5;
+          const dx = G.px - e.x, dy = G.py - e.y, l = Math.hypot(dx,dy) || 1;
+          G.ebullets.push({x:e.x - 16, y:e.y, vx:dx/l*228, vy:dy/l*228, r:4, grazed:false});
+        }
+        if(e.fireT2 <= 0){
+          e.fireT2 = 3.1;
+          for(const a of [-0.5, -0.25, 0, 0.25, 0.5])
+            G.ebullets.push({x:e.x - 16, y:e.y, vx:-212*Math.cos(a), vy:212*Math.sin(a), r:4, grazed:false});
+        }
+        if(e.modeT <= 0){ e.mode = "tele"; e.modeT = 0.6; AudioSys.se("warn"); }
+      } else if(e.mode === "tele"){
+        e.flash = 0.05;
+        if(e.modeT <= 0){ e.mode = "dash"; e.modeT = 0.62; AudioSys.se("eject"); }
+      } else if(e.mode === "dash"){
+        e.x -= 560*dt;
+        if(e.modeT <= 0){ e.mode = "return"; }
+      } else if(e.mode === "return"){
+        e.x += 300*dt;
+        if(e.x >= W - 190){ e.x = W - 190; e.mode = "hover"; e.modeT = 2.4 + Math.random()*1.4; }
+      }
+    }
+    else if(e.type === "gloria"){
+      if(e.x > W - 252) e.x -= 46*dt;
+      e.y = FIELD_H/2 + Math.sin(e.t*0.5) * 26;
+      for(const p of e.parts){
+        if(p.dead) continue;
+        p.fireT -= dt;
+        if(p.fireT <= 0 && e.x < W - 60){
+          p.fireT = 2.3 + Math.random()*0.7;
+          const sx = e.x + p.dx, sy = e.y + p.dy;
+          const dx = G.px - sx, dy = G.py - sy, l = Math.hypot(dx,dy) || 1;
+          G.ebullets.push({x:sx, y:sy, vx:dx/l*205, vy:dy/l*205, r:4, grazed:false});
+        }
+      }
+      if(e.phase === 2 && !e.core.dead){
+        e.core.fireT -= dt; e.core.fireT2 -= dt;
+        const cx = e.x + e.core.dx, cy = e.y + e.core.dy;
+        if(e.core.fireT <= 0){
+          e.core.fireT = 2.6;
+          for(let i=0;i<10;i++){
+            const a = (i/10) * Math.PI*2 + e.t;
+            G.ebullets.push({x:cx, y:cy, vx:Math.cos(a)*165, vy:Math.sin(a)*165, r:4, grazed:false});
+          }
+          AudioSys.se("burst");
+        }
+        if(e.core.fireT2 <= 0){
+          e.core.fireT2 = 1.15;
+          const dx = G.px - cx, dy = G.py - cy, l = Math.hypot(dx,dy) || 1;
+          G.ebullets.push({x:cx, y:cy, vx:dx/l*228, vy:dy/l*228, r:4, grazed:false});
+        }
+      }
+    }
+    /* body collision */
+    const pr = suit ? 7 : 18;
+    if(e.type === "gloria"){
+      let hitG = Math.abs(G.px - e.x) < 212 && Math.abs(G.py - e.y) < 84;
+      for(const p of e.parts)
+        if(!p.dead && dist2(G.px, G.py, e.x + p.dx, e.y + p.dy) < (p.r + pr) * (p.r + pr)) hitG = true;
+      if(e.phase === 2 && !e.core.dead &&
+         dist2(G.px, G.py, e.x + e.core.dx, e.y + e.core.dy) < (e.core.r + pr) * (e.core.r + pr)) hitG = true;
+      if(hitG){ playerHit("body"); G.px = Math.min(G.px, e.x - 218); }
+    } else {
+      if(dist2(e.x, e.y, G.px, G.py) < (e.r + pr - 3) * (e.r + pr - 3)){
+        damageEnemy(e, 3, "jet"); playerHit("body");
+      }
+      if(suit && G.motherAlive && dist2(e.x, e.y, G.mx, G.my) < (e.r + 16) * (e.r + 16)){
+        damageEnemy(e, 2, "jet"); motherHit(18);
+      }
+    }
+  }
+
+  /* enemy bullets vs player / mothership, graze */
+  const pr = suit ? 7 : 18;
+  for(const b of G.ebullets){
+    if(b.dead) continue;
+    const d2 = dist2(b.x, b.y, G.px, G.py);
+    if(d2 < (pr + b.r) * (pr + b.r)){ b.dead = true; playerHit("bullet"); continue; }
+    if(!b.grazed && d2 < 27*27){ b.grazed = true; G.graze++; addChain(1); AudioSys.se("graze"); }
+    if(suit && G.motherAlive){
+      if(dist2(b.x, b.y, G.mx, G.my) < (17 + b.r) * (17 + b.r)){ b.dead = true; motherHit(9); }
+    }
+  }
+  G.ebullets = G.ebullets.filter(b => !b.dead);
+
+  /* trains (parallel-run scenery, no collision) */
+  for(const tr of G.trains) tr.x -= (G.speed - 55) * dt;
+  G.trains = G.trains.filter(tr => tr.x + tr.len > -40);
+
+  /* pillars */
+  for(const p of G.pillars){
+    p.x -= G.speed*dt;
+    if(p.arch && !p.passed && p.x + p.w < G.px){
+      p.passed = true;
+      if(G.py > p.gapY + 8 && G.py < p.gapY + p.gapH - 8){
+        addChain(2); addScore(150, G.px, G.py - 24);
+        showText(G.px + 12, G.py - 32, "ARCH BONUS", COL.mustard, 14);
+        callout("arch");
+        AudioSys.se("graze");
+      }
+    }
+    if(G.px + pr > p.x && G.px - pr < p.x + p.w){
+      if(G.py - pr < p.gapY || G.py + pr > p.gapY + p.gapH){
+        if(suit){ playerHit("terrain"); }
+        else { playerHit("terrain"); G.py = (G.py < p.gapY + p.gapH/2) ? p.gapY - pr - 2 : p.gapY + p.gapH + pr + 2; }
+      }
+    }
+    if(suit && G.motherAlive && G.mx + 16 > p.x && G.mx - 16 < p.x + p.w){
+      if(G.my - 16 < p.gapY || G.my + 16 > p.gapY + p.gapH) motherHit(14);
+    }
+  }
+  G.pillars = G.pillars.filter(p => p.x > -60);
+
+  /* chain decay */
+  if(G.chainT > 0){ G.chainT -= dt; if(G.chainT <= 0){ G.chain = Math.floor(G.chain/2); G.mult = multOf(G.chain); if(G.chain > 0) G.chainT = 1.2; } }
+
+  /* particles / texts */
+  for(const p of G.parts){ p.t += dt; p.x += p.vx*dt; p.y += p.vy*dt; }
+  G.parts = G.parts.filter(p => p.t < p.life);
+  for(const t of G.texts){ t.t += dt; t.y -= 26*dt; }
+  G.texts = G.texts.filter(t => t.t < t.life);
+}
+/* ---------------- render ---------------- */
+function drawJet(x, y, scale, flame){
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  if(IMG.mother){
+    if(flame){
+      ctx.fillStyle = COL.orange;
+      ctx.beginPath(); ctx.moveTo(-46, -3); ctx.lineTo(-64 - Math.random()*9, 0); ctx.lineTo(-46, 3); ctx.fill();
+      ctx.fillStyle = COL.mustard;
+      ctx.beginPath(); ctx.moveTo(-46, -1.6); ctx.lineTo(-56 - Math.random()*6, 0); ctx.lineTo(-46, 1.6); ctx.fill();
+    }
+    ctx.drawImage(IMG.mother, -52, -16, 104, 32);
+    ctx.restore();
+    return;
+  }
+  if(flame){
+    ctx.fillStyle = COL.orange;
+    ctx.beginPath(); ctx.moveTo(-30, -3); ctx.lineTo(-46 - Math.random()*8, 0); ctx.lineTo(-30, 3); ctx.fill();
+    ctx.fillStyle = COL.mustard;
+    ctx.beginPath(); ctx.moveTo(-30, -1.6); ctx.lineTo(-39 - Math.random()*5, 0); ctx.lineTo(-30, 1.6); ctx.fill();
+  }
+  ctx.fillStyle = COL.charcoal;
+  ctx.beginPath(); /* shadow silhouette offset */
+  ctx.moveTo(36, 2); ctx.lineTo(8, -6); ctx.lineTo(-14, -7); ctx.lineTo(-30, -14); ctx.lineTo(-26, -2);
+  ctx.lineTo(-30, 6); ctx.lineTo(-10, 8); ctx.lineTo(12, 8); ctx.closePath(); ctx.fill();
+  const g = ctx.createLinearGradient(0, -14, 0, 8);
+  g.addColorStop(0, "#E8E8E2"); g.addColorStop(0.55, COL.chrome); g.addColorStop(1, "#8f8f89");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(38, 0); ctx.lineTo(10, -8); ctx.lineTo(-12, -9); ctx.lineTo(-28, -16); ctx.lineTo(-24, -4);
+  ctx.lineTo(-28, 4); ctx.lineTo(-8, 6); ctx.lineTo(14, 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = COL.orange;
+  ctx.beginPath(); ctx.moveTo(38, 0); ctx.lineTo(28, -3.4); ctx.lineTo(28, 3.4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = COL.teal;
+  ctx.beginPath(); ctx.ellipse(14, -4.5, 8, 3.4, -0.12, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = COL.orange;
+  ctx.fillRect(-24, -15, 5, 9);
+  ctx.restore();
+}
+function drawSuit(x, y, rollT){
+  ctx.save(); ctx.translate(x, y);
+  if(rollT > 0) ctx.rotate(Math.sin((0.45 - rollT) / 0.45 * Math.PI) * 0.9);
+  if(IMG.suit){
+    ctx.fillStyle = COL.orange; /* jetpack flame */
+    ctx.beginPath(); ctx.moveTo(-13, -6); ctx.lineTo(-22 - Math.random()*5, -3); ctx.lineTo(-13, 0); ctx.fill();
+    ctx.drawImage(IMG.suit, -26, -25, 52, 48);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = COL.orange; /* jetpack flame */
+  ctx.beginPath(); ctx.moveTo(-7, 2); ctx.lineTo(-15 - Math.random()*5, 4); ctx.lineTo(-7, 6); ctx.fill();
+  ctx.fillStyle = COL.charcoal; ctx.fillRect(-8, -3, 6, 11); /* pack shadow */
+  ctx.fillStyle = "#8f8f89"; ctx.fillRect(-9, -4, 6, 11);    /* pack */
+  ctx.strokeStyle = COL.charcoal; ctx.lineWidth = 2.4;        /* legs */
+  ctx.beginPath(); ctx.moveTo(-1, 4); ctx.lineTo(-4, 10); ctx.moveTo(2, 4); ctx.lineTo(4, 10); ctx.stroke();
+  ctx.fillStyle = COL.orange; ctx.fillRect(-6, 9, 5, 3); ctx.fillRect(3, 9, 5, 3); /* boots */
+  const g = ctx.createLinearGradient(-6, -6, 6, 10);
+  g.addColorStop(0, "#E8E8E2"); g.addColorStop(1, "#9a9a94");
+  ctx.fillStyle = g; ctx.fillRect(-4, -3, 8, 9);              /* torso */
+  ctx.fillStyle = COL.orange; ctx.fillRect(3, 0, 5, 3);       /* glove arm */
+  ctx.fillStyle = COL.teal; ctx.fillRect(7, -0.5, 6, 2);      /* ray gun */
+  ctx.beginPath(); ctx.arc(0, -7, 6.4, 0, Math.PI*2);        /* bubble helmet */
+  ctx.fillStyle = "rgba(210,235,240,.75)"; ctx.fill();
+  ctx.strokeStyle = COL.charcoal; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = "#E8B48C"; ctx.beginPath(); ctx.arc(0.6, -6.6, 3.4, 0, Math.PI*2); ctx.fill(); /* face */
+  ctx.fillStyle = COL.orange; ctx.fillRect(-6.4, -9.4, 12.8, 2.4); /* helmet band */
+  ctx.restore();
+}
+/* parallax layer: mirror-tiled (flip) or plain-tiled, with optional vertical offset */
+function drawParLayer(img, factor, sc, flip, yOff){
+  const w = 962, h = w * (658/1170), y = FIELD_H - h + (yOff || 0);
+  const total = sc * factor;
+  let off = total % w; if(off < 0) off += w;
+  const base = Math.floor(total / w);
+  for(let k = 0; k < 3; k++){
+    const tile = base + k - 1;
+    const x = -off + (k - 1) * w;
+    if(flip !== false && ((tile % 2) + 2) % 2 === 1){
+      ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, 0, w, h); ctx.restore();
+    } else {
+      ctx.drawImage(img, x, y, w, h);
+    }
+  }
+}
+/* layered background set for one stage; cfg carries per-layer vertical offsets */
+function drawStageLayers(L, cfg, sc){
+  const bw = 962, bh = bw * (658/1170);
+  if(L.l1) ctx.drawImage(L.l1, 0, FIELD_H - bh, bw, bh);
+  if(L.l2) drawParLayer(L.l2, 0.15, sc, true, cfg.y2 || 0);
+  if(L.l3) drawParLayer(L.l3, 0.35, sc, true, cfg.y3 || 0);
+  if(L.l4) drawParLayer(L.l4, 0.8, sc, true, cfg.y4 || 0);
+}
+function drawSingleBg(img, sc){
+  const bw = 1100, bh = bw * (658/1170);
+  const ox = -70 + Math.sin(sc * 0.00045) * 34 - 34;
+  ctx.drawImage(img, ox, FIELD_H - bh + 6, bw, bh);
+}
+
+function render(){
+  ctx.save();
+  /* sky */
+  const sky = ctx.createLinearGradient(0, 0, 0, FIELD_H);
+  sky.addColorStop(0, "#4E93A8"); sky.addColorStop(0.6, COL.sky); sky.addColorStop(1, "#D9E4D8");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, FIELD_H);
+  if(G && G.shake > 0) ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
+  const sc = G ? G.scroll : 0;
+  const sid = G ? G.stageId : 1;
+  let deliveredClouds = false;
+  if(sid === 1){
+    if(IMG.bg01L1 && IMG.bg01L2 && IMG.bg01L3 && IMG.bg01L4){
+      drawStageLayers({l1:IMG.bg01L1, l2:IMG.bg01L2, l3:IMG.bg01L3, l4:IMG.bg01L4}, {}, sc);
+      deliveredClouds = true;
+    } else if(IMG.bg01){
+      drawSingleBg(IMG.bg01, sc);
+    } else {
+      /* distant pavilions */
+      ctx.fillStyle = "rgba(31,110,120,.35)";
+      for(let i=0;i<5;i++){
+        const x = ((i*260 - (sc*0.3 % 1300)) + 1300) % 1300 - 170;
+        ctx.fillRect(x, FIELD_H-150, 16, 150);
+        ctx.beginPath(); ctx.arc(x+8, FIELD_H-158, 26, Math.PI, 0); ctx.fill();
+      }
+    }
+  } else if(sid === 2){
+    if(IMG.bg02L1 && IMG.bg02L4){
+      drawStageLayers({l1:IMG.bg02L1, l2:IMG.bg02L2, l3:IMG.bg02L3, l4:IMG.bg02L4}, {y4:80}, sc);
+      deliveredClouds = true;
+    } else if(IMG.bg02) drawSingleBg(IMG.bg02, sc);
+  } else if(sid === 3){
+    if(IMG.bg03L1 && IMG.bg03L4){
+      drawStageLayers({l1:IMG.bg03L1, l2:IMG.bg03L2, l3:IMG.bg03L3, l4:IMG.bg03L4}, {y4:110}, sc);
+      deliveredClouds = true;
+    } else if(IMG.bg03) drawSingleBg(IMG.bg03, sc);
+  } else {
+    if(IMG.bg04L1){
+      drawStageLayers({l1:IMG.bg04L1, l2:IMG.bg04L2, l4:IMG.bg04L3}, {y4:60}, sc);
+      deliveredClouds = true;
+    }
+  }
+  /* clouds */
+  ctx.fillStyle = "rgba(242,235,224,.85)";
+  for(let i=0;i<7;i++){
+    const x = ((i*190 - (sc*0.55 % 1330)) + 1330) % 1330 - 190;
+    const y = 60 + (i*67) % 330;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 52, 15, 0, 0, Math.PI*2);
+    ctx.ellipse(x+30, y+5, 38, 12, 0, 0, Math.PI*2);
+    ctx.ellipse(x-34, y+6, 34, 11, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+  /* sea of clouds at bottom (code-drawn only when no delivered cloud layer) */
+  if(!deliveredClouds){
+    ctx.fillStyle = "rgba(242,235,224,.95)";
+    for(let i=0;i<6;i++){
+      const x = ((i*220 - (sc*0.8 % 1320)) + 1320) % 1320 - 200;
+      ctx.beginPath(); ctx.ellipse(x, FIELD_H+16, 130, 34, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  if(!G){ ctx.restore(); drawPanelIdle(); return; }
+
+  /* monorail trains (stage 02 parallel-run scenery) */
+  for(const tr of G.trains){
+    ctx.strokeStyle = "rgba(43,42,41,.5)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(tr.x - 30, tr.y + 27); ctx.lineTo(tr.x + tr.len + 30, tr.y + 27); ctx.stroke();
+    if(IMG.monorail){
+      ctx.drawImage(IMG.monorail, tr.x, tr.y - 22, tr.len, tr.len * (172/1144));
+    } else {
+      for(let i=0;i<3;i++){
+        const cx = tr.x + i * 102;
+        ctx.fillStyle = COL.charcoal; ctx.fillRect(cx + 2, tr.y - 14, 96, 36);
+        ctx.fillStyle = COL.chrome; ctx.fillRect(cx, tr.y - 16, 96, 36);
+        ctx.fillStyle = COL.orange; ctx.fillRect(cx, tr.y + 2, 96, 6);
+        ctx.fillStyle = COL.teal; ctx.fillRect(cx + 8, tr.y - 11, 80, 10);
+      }
+    }
+  }
+
+  /* pillars (skyway gates) */
+  for(const p of G.pillars){
+    ctx.fillStyle = COL.teal;
+    ctx.fillRect(p.x, 0, p.w, p.gapY);
+    ctx.fillRect(p.x, p.gapY + p.gapH, p.w, FIELD_H - (p.gapY + p.gapH));
+    ctx.fillStyle = COL.charcoal;
+    ctx.fillRect(p.x, p.gapY - 8, p.w, 8); ctx.fillRect(p.x, p.gapY + p.gapH, p.w, 8);
+    ctx.fillStyle = COL.mustard;
+    ctx.fillRect(p.x + 4, p.gapY - 8, 6, 8); ctx.fillRect(p.x + 4, p.gapY + p.gapH, 6, 8);
+    ctx.fillStyle = "rgba(242,235,224,.25)";
+    ctx.fillRect(p.x + 6, 0, 5, p.gapY - 8); ctx.fillRect(p.x + 6, p.gapY + p.gapH + 8, 5, FIELD_H);
+    if(p.arch){
+      ctx.strokeStyle = COL.charcoal; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(p.x + p.w/2, p.gapY + p.gapH/2, p.gapH/2 - 4, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = p.passed ? "rgba(224,165,38,.35)" : COL.mustard; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(p.x + p.w/2, p.gapY + p.gapH/2, p.gapH/2 - 4, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+
+
+  /* mothership */
+  const blink = G.invuln > 0 && ((G.t*14)|0) % 2 === 0;
+  if(G.form === "suit" && G.motherAlive){
+    drawJet(G.mx, G.my, 0.92, true);
+    /* autopilot link */
+    ctx.strokeStyle = "rgba(31,110,120,.5)"; ctx.setLineDash([4,5]);
+    ctx.beginPath(); ctx.moveTo(G.mx + 10, G.my - 14); ctx.lineTo(G.px - 6, G.py - 10); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = COL.teal; ctx.font = "700 9px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("AUTOPILOT", G.mx, G.my - 26);
+    /* mother shield arc */
+    ctx.strokeStyle = COL.mustard; ctx.lineWidth = 5.5;
+    ctx.beginPath(); ctx.arc(G.mx, G.my, 30, -Math.PI/2, -Math.PI/2 + Math.PI*2 * (G.motherShield/100)); ctx.stroke();
+  }
+  /* player */
+  if(!blink){
+    if(G.form === "jet") drawJet(G.px, G.py, 1, true);
+    else drawSuit(G.px, G.py, G.rollT);
+  }
+  if(G.invuln > 0){
+    ctx.strokeStyle = "rgba(242,235,224,.7)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(G.px, G.py, G.form === "jet" ? 34 : 18, 0, Math.PI*2); ctx.stroke();
+  }
+  /* STRATO BURST beam */
+  if(G.burstT > 0){
+    const a = G.burstT / 0.55;
+    const bg = ctx.createLinearGradient(G.px, 0, W, 0);
+    bg.addColorStop(0, "rgba(224,165,38,.95)"); bg.addColorStop(1, "rgba(217,91,48,.25)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(G.px + 30, G.py - 26 * a - 6, W - G.px, 52 * a + 12);
+    ctx.fillStyle = "rgba(242,235,224,.9)";
+    ctx.fillRect(G.px + 30, G.py - 8 * a, W - G.px, 16 * a);
+  }
+  if(!G.form || G.form === "jet"){
+    if(G.chargeT > 0){ /* charge ring */
+      ctx.strokeStyle = COL.mustard; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(G.px, G.py, 40, -Math.PI/2, -Math.PI/2 + Math.PI*2 * (1 - G.chargeT/1.1)); ctx.stroke();
+    } else if(G.burstReady){
+      ctx.fillStyle = COL.mustard; ctx.font = "800 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("BURST READY", G.px, G.py - 34);
+    }
+  }
+
+  /* enemies */
+  for(const e of G.enemies){
+    ctx.save(); ctx.translate(e.x, e.y);
+    if(e.flash > 0){ ctx.globalAlpha = 0.55; }
+    if(e.type === "gloria"){
+      if(IMG.gloria) ctx.drawImage(IMG.gloria, -235, -88, 470, 176);
+      else {
+        ctx.fillStyle = COL.charcoal;
+        ctx.beginPath(); ctx.moveTo(-215, 30); ctx.lineTo(-190, -52); ctx.lineTo(-60, -78); ctx.lineTo(120, -84); ctx.lineTo(205, -40); ctx.lineTo(215, 30); ctx.lineTo(180, 84); ctx.lineTo(-160, 84); ctx.closePath(); ctx.fill();
+        const fg = ctx.createLinearGradient(0, -84, 0, 84);
+        fg.addColorStop(0, "#6d6d66"); fg.addColorStop(1, "#3d3d39");
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.moveTo(-215, 24); ctx.lineTo(-190, -58); ctx.lineTo(-60, -84); ctx.lineTo(120, -90); ctx.lineTo(205, -46); ctx.lineTo(215, 24); ctx.lineTo(180, 78); ctx.lineTo(-160, 78); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = COL.mustard; ctx.fillRect(120, -118, 16, 34);
+      }
+      for(const p of e.parts){
+        if(p.dead){
+          ctx.fillStyle = "rgba(30,30,28,.85)";
+          ctx.beginPath(); ctx.arc(p.dx, p.dy, p.r + 2, 0, Math.PI*2); ctx.fill();
+          continue;
+        }
+        ctx.fillStyle = COL.charcoal; ctx.beginPath(); ctx.arc(p.dx, p.dy, p.r + 4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#5c5c56"; ctx.beginPath(); ctx.arc(p.dx, p.dy, p.r, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(p.dx, p.dy, 5, 0, Math.PI*2); ctx.fill();
+        if(p.hp < p.maxHp){
+          ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(p.dx - 18, p.dy - p.r - 13, 36, 5);
+          ctx.fillStyle = COL.orange; ctx.fillRect(p.dx - 17, p.dy - p.r - 12, 34 * clamp(p.hp/p.maxHp, 0, 1), 3);
+        }
+      }
+      if(e.phase === 2 && !e.core.dead){
+        const pulse = 1 + Math.sin(e.t * 6) * 0.12;
+        ctx.fillStyle = COL.orange;
+        ctx.beginPath(); ctx.arc(e.core.dx, e.core.dy, e.core.r * pulse, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = COL.mustard;
+        ctx.beginPath(); ctx.arc(e.core.dx, e.core.dy, e.core.r * 0.55 * pulse, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(e.core.dx - 30, e.core.dy - e.core.r - 16, 60, 6);
+        ctx.fillStyle = COL.orange; ctx.fillRect(e.core.dx - 29, e.core.dy - e.core.r - 15, 58 * clamp(e.core.hp/e.core.maxHp, 0, 1), 4);
+      }
+      ctx.fillStyle = COL.ivory; ctx.font = "800 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(e.phase === 1 ? "GLORIA — 外殻砲塔 " + e.parts.filter(p => !p.dead).length + " / 3" : "GLORIA — コア露出", 0, -104);
+    } else if((e.type === "drone" || e.type === "rear") && IMG.drone){
+      ctx.drawImage(IMG.drone, -24, -9, 48, 17);
+    } else if(e.type === "interceptor" && IMG.weaver){
+      ctx.drawImage(IMG.weaver, -68, -17, 136, 34);
+      ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-52, -34, 104, 7);
+      ctx.fillStyle = COL.orange; ctx.fillRect(-51, -33, 102 * clamp(e.hp/e.maxHp, 0, 1), 5);
+    } else if(e.type === "weaver" && IMG.weaver){
+      ctx.drawImage(IMG.weaver, -30, -8, 60, 15);
+    } else if((e.type === "gunship" || e.type === "railguard") && IMG.gunship){
+      ctx.drawImage(IMG.gunship, -118, -47, 236, 93);
+      ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-70, -62, 140, 7);
+      ctx.fillStyle = COL.orange; ctx.fillRect(-69, -61, 138 * clamp(e.hp/e.maxHp, 0, 1), 5);
+    } else if(e.type === "drone" || e.type === "rear"){
+      ctx.fillStyle = COL.charcoal; ctx.beginPath(); ctx.ellipse(1, 2, 14, 8, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#6d6d66"; ctx.beginPath(); ctx.ellipse(0, 0, 14, 8, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(-2, -2, 4, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = COL.charcoal; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(-18, -12); ctx.moveTo(10, -6); ctx.lineTo(16, -12); ctx.stroke();
+    } else if(e.type === "weaver" || e.type === "interceptor"){
+      if(e.type === "interceptor") ctx.scale(2.3, 2.3);
+      ctx.fillStyle = COL.charcoal;
+      ctx.beginPath(); ctx.moveTo(-16, 3); ctx.lineTo(14, 0); ctx.lineTo(-8, 10); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = COL.teal;
+      ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(14, -3); ctx.lineTo(-8, 7); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(2, -1, 3.4, 0, Math.PI*2); ctx.fill();
+      if(e.type === "interceptor"){
+        ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-23, -15, 46, 3.4);
+        ctx.fillStyle = COL.orange; ctx.fillRect(-22.5, -14.5, 45 * clamp(e.hp/e.maxHp, 0, 1), 2.4);
+      }
+    } else if(e.type === "gunship" || e.type === "railguard"){
+      ctx.fillStyle = COL.charcoal;
+      ctx.beginPath(); ctx.moveTo(-52, 6); ctx.lineTo(-10, -22); ctx.lineTo(38, -16); ctx.lineTo(52, 0); ctx.lineTo(38, 18); ctx.lineTo(-16, 24); ctx.closePath(); ctx.fill();
+      const gg = ctx.createLinearGradient(0, -22, 0, 24);
+      gg.addColorStop(0, "#7c7c74"); gg.addColorStop(1, "#4c4c46");
+      ctx.fillStyle = gg;
+      ctx.beginPath(); ctx.moveTo(-52, 2); ctx.lineTo(-10, -25); ctx.lineTo(38, -19); ctx.lineTo(52, -3); ctx.lineTo(38, 15); ctx.lineTo(-16, 21); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = COL.orange; ctx.beginPath(); ctx.arc(-26, 0, 7, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = COL.mustard; ctx.fillRect(-6, -27, 20, 5);
+      ctx.fillStyle = COL.ivory; ctx.font = "700 10px sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(e.type === "railguard" ? "RAIL GUARD" : "COMMAND", -48, 34);
+      /* hp bar */
+      ctx.fillStyle = "rgba(43,42,41,.8)"; ctx.fillRect(-52, -42, 104, 7);
+      ctx.fillStyle = COL.orange; ctx.fillRect(-51, -41, 102 * clamp(e.hp/e.maxHp, 0, 1), 5);
+    }
+    ctx.restore();
+  }
+
+  /* bullets */
+  for(const b of G.bullets){
+    ctx.fillStyle = b.from === "suit" ? COL.mustard : COL.ivory;
+    ctx.shadowColor = COL.mustard; ctx.shadowBlur = 0;
+    ctx.fillRect(b.x - 5, b.y - 1.6, 10, 3.2);
+  }
+  for(const b of G.ebullets){
+    ctx.fillStyle = COL.orange;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 4.4, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "rgba(217,91,48,.45)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 7.4, 0, Math.PI*2); ctx.stroke();
+  }
+  /* particles */
+  for(const p of G.parts){
+    ctx.globalAlpha = 1 - p.t / p.life;
+    ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+  /* texts */
+  ctx.textAlign = "center";
+  for(const t of G.texts){
+    ctx.globalAlpha = clamp(1.4 - t.t / t.life, 0, 1);
+    ctx.font = "800 " + t.size + "px sans-serif";
+    ctx.fillStyle = COL.charcoal; ctx.fillText(t.str, t.x + 2, t.y + 2);
+    ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+  drawSay();
+  if(G.flash > 0){ ctx.fillStyle = "rgba(242,235,224," + (G.flash*0.7) + ")"; ctx.fillRect(0, 0, W, FIELD_H); }
+  if(G.overheated > 0){ ctx.fillStyle = "rgba(217,91,48,.13)"; ctx.fillRect(0, 0, W, FIELD_H); }
+  ctx.restore();
+  drawPanel();
+}
+function drawPanelIdle(){
+  ctx.fillStyle = COL.charcoal; ctx.fillRect(0, FIELD_H, W, PANEL_H);
+  ctx.fillStyle = COL.chrome; ctx.fillRect(0, FIELD_H, W, 3);
+}
+function drawPanel(){
+  const y0 = FIELD_H;
+  ctx.fillStyle = COL.charcoal; ctx.fillRect(0, y0, W, PANEL_H);
+  ctx.fillStyle = COL.chrome; ctx.fillRect(0, y0, W, 3);
+  ctx.fillStyle = "#3a3936"; ctx.fillRect(0, y0 + 3, W, 2);
+  if(!G) return;
+  const cy = y0 + PANEL_H/2 + 2;
+  /* field overlays: score top-center, chain top-right */
+  ctx.font = "800 16px monospace";
+  const scoreTxt = "SCORE " + String(G.score).padStart(6, "0");
+  const sw = ctx.measureText(scoreTxt).width + 26;
+  ctx.fillStyle = "rgba(43,42,41,.55)"; ctx.fillRect(W/2 - sw/2, 10, sw, 30);
+  ctx.fillStyle = COL.ivory; ctx.textAlign = "center";
+  ctx.fillText(scoreTxt, W/2, 32);
+  ctx.textAlign = "right";
+  ctx.fillStyle = COL.mustard; ctx.font = "900 20px sans-serif";
+  ctx.fillText("CHAIN \u00d7" + G.mult, W - 88, 36);
+  if(G.chainT > 0){
+    ctx.fillStyle = "rgba(43,42,41,.45)"; ctx.fillRect(W - 198, 44, 110, 6);
+    ctx.fillStyle = COL.mustard; ctx.fillRect(W - 198, 44, 110 * clamp(G.chainT/3, 0, 1), 6);
+  }
+  ctx.fillStyle = COL.chrome; ctx.font = "700 10px sans-serif";
+  ctx.fillText("GRAZE " + G.graze, W - 88, 64);
+  ctx.textAlign = "left";
+
+  /* shield gauge (left, THRUST-sized) */
+  const sx = 18, swd = 300;
+  const shVal = G.form === "jet" ? G.shield : (G.motherAlive ? G.motherShield : 0);
+  ctx.fillStyle = COL.ivory; ctx.fillRect(sx, y0 + 10, swd, 34);
+  ctx.strokeStyle = COL.chrome; ctx.lineWidth = 2; ctx.strokeRect(sx, y0 + 10, swd, 34);
+  ctx.fillStyle = shVal > 30 ? COL.teal : COL.orange;
+  ctx.fillRect(sx + 3, y0 + 23, (swd - 6) * clamp(shVal/100, 0, 1), 18);
+  ctx.fillStyle = COL.charcoal; ctx.font = "700 8px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("SHIELD", sx + 6, y0 + 20);
+  ctx.fillStyle = shVal > 30 ? COL.teal : COL.orange;
+  ctx.font = "800 11px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(G.form === "jet" ? "SHIELD " + Math.ceil(G.shield) : (G.motherAlive ? "MOTHER SHIELD " + Math.ceil(G.motherShield) : "NO SHIELD"), sx + swd/2, y0 + 58);
+
+  /* thrust VU (needle) center */
+  const vx = 342, vw = 300;
+  ctx.fillStyle = COL.ivory; ctx.fillRect(vx, y0 + 10, vw, 34);
+  ctx.strokeStyle = COL.chrome; ctx.lineWidth = 2; ctx.strokeRect(vx, y0 + 10, vw, 34);
+  ctx.fillStyle = COL.orange; ctx.fillRect(vx + vw*0.78, y0 + 10, vw*0.22, 34);
+  ctx.fillStyle = COL.charcoal; ctx.font = "700 8px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("THRUST", vx + 6, y0 + 20);
+  for(let i=0;i<=10;i++){
+    const tx = vx + 14 + (vw - 28) * (i/10);
+    ctx.fillRect(tx, y0 + 34, 1.6, i % 5 === 0 ? 7 : 4);
+  }
+  const hx = vx + 14 + (vw - 28) * (G.heat/100);
+  ctx.strokeStyle = COL.charcoal; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(hx, y0 + 40); ctx.lineTo(hx, y0 + 13); ctx.stroke();
+  ctx.fillStyle = G.overheated > 0 ? COL.orange : COL.charcoal;
+  ctx.font = "800 11px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(G.overheated > 0 ? "OVERHEAT" : "VU " + Math.round(G.heat), vx + vw/2, y0 + 58);
+  if(G.ventCd > 0){ ctx.fillStyle = COL.chrome; ctx.font = "700 9px sans-serif"; ctx.fillText("VENT " + G.ventCd.toFixed(1), vx + vw - 30, y0 + 58); }
+
+  /* right: altimeter + stage / mode / lives */
+  ctx.save(); ctx.translate(688, cy);
+  ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI*2);
+  ctx.fillStyle = COL.ivory; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = COL.chrome; ctx.stroke();
+  ctx.fillStyle = COL.charcoal; ctx.font = "700 7px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("ALT", 0, 12);
+  const alt = clamp(19650 - G.py * 18, 0, 19650);
+  const ang = -Math.PI*0.75 + (1 - G.py / FIELD_H) * Math.PI*1.5;
+  ctx.strokeStyle = COL.orange; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang)*17, Math.sin(ang)*17); ctx.stroke();
+  ctx.fillStyle = COL.charcoal; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI*2); ctx.fill();
+  ctx.font = "700 8.5px monospace"; ctx.fillText(String(Math.round(alt)).padStart(5, "0"), 0, -13);
+  ctx.restore();
+  ctx.fillStyle = COL.chrome; ctx.font = "700 9px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("STAGE 0" + G.stageId + " \u2014 " + (STAGES[G.stageId-1] || STAGES[0]).sub, 724, y0 + 18);
+  ctx.fillStyle = G.form === "jet" ? COL.mustard : COL.orange;
+  ctx.font = "800 12px sans-serif";
+  ctx.fillText(G.form === "jet" ? "JET MODE" : (G.motherAlive ? "SEPARATED" : "SUIT ONLY"), 724, y0 + 38);
+  ctx.fillStyle = COL.chrome; ctx.font = "700 10px sans-serif";
+  ctx.fillText("\u6b8b\u6a5f " + Math.max(0, G.lives), 724, y0 + 54);
+
+  /* hint caption */
+  if(G.hintT > 0){
+    ctx.globalAlpha = clamp(G.hintT, 0, 1);
+    ctx.fillStyle = "rgba(43,42,41,.85)";
+    const tw = ctx.measureText(G.hint).width;
+    ctx.font = "700 13px sans-serif";
+    const w2 = ctx.measureText(G.hint).width + 28;
+    ctx.fillRect(W/2 - w2/2, 12, w2, 28);
+    ctx.fillStyle = COL.ivory; ctx.textAlign = "center";
+    ctx.fillText(G.hint, W/2, 31);
+    ctx.globalAlpha = 1;
+  }
+  if(paused){
+    ctx.fillStyle = "rgba(22,57,62,.6)"; ctx.fillRect(0, 0, W, FIELD_H);
+    ctx.fillStyle = COL.ivory; ctx.font = "900 30px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("PAUSED", W/2, FIELD_H/2);
+  }
+}
+/* ---------------- UI wiring ---------------- */
+function showAll(id){
+  for(const s of ["titleScreen","selectScreen","briefScreen","resultScreen","overScreen"])
+    $(s).classList.toggle("on", s === id);
+  if(id !== null && id !== "titleScreen") $("titleScreen").classList.remove("on");
+  if(id === "titleScreen") $("titleScreen").classList.add("on");
+}
+function refreshTitle(){
+  $("btnContinue").style.display = hasSave() ? "" : "none";
+  $("btnSound").textContent = save.sound ? "♪ ON" : "♪ OFF";
+}
+let gatePassed = false;   /* 2-tap audio gate (audio.md §4) */
+function firstTap(){
+  if(!save.sound){ gatePassed = true; return true; }
+  if(!gatePassed){
+    gatePassed = true;
+    AudioSys.ensure(); AudioSys.startMusic();
+    return false;         /* first tap: music only */
+  }
+  AudioSys.ensure();
+  return true;
+}
+document.addEventListener("click", e => {
+  if(scene === "title" && !gatePassed && save.sound){ firstTap(); e.preventDefault(); e.stopPropagation(); }
+}, true);
+
+let dlgCb = null;
+function confirmDialog(msg, cb){
+  $("dlgText").textContent = msg;
+  dlgCb = cb;
+  const d = $("dlgConfirm");
+  if(d.showModal) d.showModal(); else cb();
+}
+$("dlgCancel").addEventListener("click", ()=>{ $("dlgConfirm").close(); dlgCb = null; });
+$("dlgOk").addEventListener("click", ()=>{ $("dlgConfirm").close(); if(dlgCb) dlgCb(); dlgCb = null; });
+
+function askNewGame(){
+  if(!hasSave()){ openSelect(); return; }
+  /* はじめから: 3 confirmations by dialog (title standard v1.1) */
+  confirmDialog("セーブデータがあります。「はじめから」を押すとセーブデータが消えます。よろしいですか？（確認 1/3）", ()=>{
+    confirmDialog("本当にセーブデータを消して、はじめから始めますか？（確認 2/3）", ()=>{
+      confirmDialog("最後の確認です。セーブデータを消去します。（確認 3/3）", ()=>{
+        save.stages = {}; save.totalGraze = 0; persist(); refreshTitle(); openSelect();
+      });
+    });
+  });
+}
+$("btnNew").addEventListener("click", ()=>{ if(firstTap()) askNewGame(); });
+$("btnContinue").addEventListener("click", ()=>{ if(firstTap()) openSelect(); });
+$("btnSound").addEventListener("click", ()=>{
+  save.sound = !save.sound; persist(); refreshTitle();
+  if(!save.sound){ AudioSys.stopMusic(); if(AudioSys.ctx) AudioSys.ctx.suspend(); gatePassed = false; }
+  else { gatePassed = false; }
+});
+
+function openSelect(){
+  scene = "select";
+  const list = $("stageList"); list.innerHTML = "";
+  STAGES.forEach((st, i) => {
+    const unlocked = i === 0 || !!save.stages[STAGES[i-1].id];
+    const rec = save.stages[st.id];
+    const b = document.createElement("button");
+    b.className = "stage-btn" + (unlocked ? "" : " locked");
+    b.innerHTML = '<span class="no">0' + st.id + '</span><span class="nm">' + st.name + '</span>' +
+      (rec ? '<span class="rk">BEST ' + rec.score + ' ／ ' + rec.rank + '</span>'
+           : (unlocked ? '<span class="rk">未クリア</span>' : '<span class="rk">LOCKED</span>'));
+    if(unlocked) b.addEventListener("click", ()=> openBrief(st));
+    list.appendChild(b);
+  });
+  showAll("selectScreen");
+}
+$("btnSelBack").addEventListener("click", ()=>{ scene = "title"; refreshTitle(); showAll("titleScreen"); });
+
+let briefStage = STAGES[0];
+function openBrief(st){
+  briefStage = st; scene = "brief";
+  $("briefTitle").textContent = "STAGE 0" + st.id + " ― " + st.name;
+  $("briefSub").textContent = st.sub;
+  $("briefText").textContent = st.brief || "このステージは本制作で実装されます。垂直スライスでは STAGE 01 の区間をお試しいただけます。";
+  $("briefWx").textContent = st.wx || "";
+  $("btnLaunch").textContent = "出撃";
+  showAll("briefScreen");
+}
+$("btnBriefBack").addEventListener("click", openSelect);
+$("btnLaunch").addEventListener("click", ()=>{ AudioSys.ensure(); startRun(1, false); });
+$("btnResultNext").addEventListener("click", openSelect);
+$("btnResultRetry").addEventListener("click", ()=> startRun(1, false));
+$("btnContinuePlay").addEventListener("click", ()=> startRun(1, true));
+$("btnOverTitle").addEventListener("click", ()=>{ scene = "title"; refreshTitle(); showAll("titleScreen"); });
+
+/* ---------------- input ---------------- */
+function canvasPos(cx, cy){
+  const r = cv.getBoundingClientRect();
+  return { x:(cx - r.left) * W / r.width, y:(cy - r.top) * H / r.height };
+}
+cv.addEventListener("touchstart", e => {
+  if(scene !== "play") return;
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    const p = canvasPos(t.clientX, t.clientY);
+    if(p.x < W * 0.5 && !touchMove) touchMove = {id:t.identifier, sx:p.x, sy:p.y, dx:0, dy:0};
+    else if(p.x >= W * 0.5 && !touchAim) touchAim = {id:t.identifier, sx:p.x, sy:p.y, dx:0, dy:0};
+  }
+}, {passive:false});
+cv.addEventListener("touchmove", e => {
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    const p = canvasPos(t.clientX, t.clientY);
+    if(touchMove && t.identifier === touchMove.id){ touchMove.dx = p.x - touchMove.sx; touchMove.dy = p.y - touchMove.sy; }
+    if(touchAim && t.identifier === touchAim.id){ touchAim.dx = p.x - touchAim.sx; touchAim.dy = p.y - touchAim.sy; }
+  }
+}, {passive:false});
+const touchEnd = e => {
+  for(const t of e.changedTouches){
+    if(touchMove && t.identifier === touchMove.id) touchMove = null;
+    if(touchAim && t.identifier === touchAim.id) touchAim = null;
+  }
+};
+cv.addEventListener("touchend", touchEnd); cv.addEventListener("touchcancel", touchEnd);
+
+/* virtual stick (bottom-left): knob offset drives movement */
+const stickVec = {x:0, y:0};
+let stickId = null;
+const stickBaseEl = $("stickBase"), stickKnobEl = $("stickKnob");
+function stickSet(dx, dy){
+  const max = 34, l = Math.hypot(dx, dy);
+  let vx = dx, vy = dy;
+  if(l > max){ vx = dx / l * max; vy = dy / l * max; }
+  stickKnobEl.style.transform = "translate(" + vx + "px," + vy + "px)";
+  stickVec.x = Math.abs(dx) > 5 ? clamp(dx / max, -1, 1) : 0;
+  stickVec.y = Math.abs(dy) > 5 ? clamp(dy / max, -1, 1) : 0;
+}
+function stickPos(e){
+  const r = stickBaseEl.getBoundingClientRect();
+  return { dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2) };
+}
+stickBaseEl.addEventListener("pointerdown", e => {
+  stickId = e.pointerId;
+  try{ stickBaseEl.setPointerCapture(e.pointerId); }catch(_){ }
+  const p = stickPos(e); stickSet(p.dx, p.dy);
+  e.preventDefault();
+});
+stickBaseEl.addEventListener("pointermove", e => {
+  if(e.pointerId !== stickId) return;
+  const p = stickPos(e); stickSet(p.dx, p.dy);
+});
+const stickEnd = e => {
+  if(e.pointerId !== stickId) return;
+  stickId = null; stickVec.x = 0; stickVec.y = 0;
+  stickKnobEl.style.transform = "translate(0px,0px)";
+};
+stickBaseEl.addEventListener("pointerup", stickEnd);
+stickBaseEl.addEventListener("pointercancel", stickEnd);
+
+/* long-press guards: no callout / text selection / rubber-band scroll during play */
+document.addEventListener("contextmenu", e => { if(e.target.closest && e.target.closest("#stage")) e.preventDefault(); });
+document.addEventListener("gesturestart", e => e.preventDefault());
+$("stage").addEventListener("touchmove", e => {
+  if($("touchUI").classList.contains("on")) e.preventDefault();
+}, {passive:false});
+let mouseDown = false;
+cv.addEventListener("mousedown", e => { mouseDown = true; const p = canvasPos(e.clientX, e.clientY); touchMove = {id:"m", sx:p.x, sy:p.y, dx:0, dy:0}; });
+window.addEventListener("mousemove", e => {
+  const p = canvasPos(e.clientX, e.clientY); mouseAim = p;
+  if(mouseDown && touchMove){ touchMove.dx = p.x - touchMove.sx; touchMove.dy = p.y - touchMove.sy; }
+});
+window.addEventListener("mouseup", ()=>{ mouseDown = false; touchMove = null; });
+
+function pressEject(){
+  if(scene !== "play" || !G || G.finished) return;
+  AudioSys.ensure();
+  if(G.form === "jet") doEject();
+  else if(G.motherAlive){ G.rendezvous = !G.rendezvous; if(G.rendezvous) hint("母機が合流に向かいます。接近で自動ドッキング"); }
+}
+$("btnEject").addEventListener("click", pressEject);
+$("btnRoll").addEventListener("click", ()=>{ AudioSys.ensure(); doRoll(); });
+$("btnPause").addEventListener("click", ()=>{ if(scene === "play") paused = !paused; });
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if(scene === "play"){
+    if(e.code === "Space"){ e.preventDefault(); pressEject(); }
+    if(e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyX") doRoll();
+    if(e.code === "Escape") paused = !paused;
+  }
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+/* ---------------- main loop ---------------- */
+let lastT = performance.now();
+function frame(now){
+  const dt = clamp((now - lastT) / 1000, 0, 0.05);
+  lastT = now;
+  if(scene === "play") update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+refreshTitle();
+requestAnimationFrame(frame);
+
+/* debug/test handle */
+window.__SR = { get G(){ return G; }, startRun, doEject, doRoll, pressEject,
+                get scene(){ return scene; }, AudioSys, save };
+</script>
+</body>
+</html>
